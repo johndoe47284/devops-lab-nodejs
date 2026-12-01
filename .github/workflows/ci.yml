@@ -133,3 +133,27 @@ jobs:
         with:
           name: bench-results
           path: bench-results.json
+
+  # Load test under a normal load (20 connections, 20 s, GET routes).
+  # Fails the build when the p99 latency or the throughput objective is missed
+  # (objectives in scripts/perf.js, overridable with PERF_* variables).
+  perf:
+    needs: smoke
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # The script starts src/index.js in its own process, waits for /health,
+      # loads it with autocannon, then stops it
+      - name: Performance test (autocannon)
+        run: npm run test:perf
