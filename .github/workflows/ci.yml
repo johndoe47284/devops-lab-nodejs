@@ -104,3 +104,32 @@ jobs:
           name: playwright-smoke-report
           path: playwright-report
           if-no-files-found: ignore
+
+  # Micro-benchmarks of the hot functions. Informative only: shared GitHub
+  # runners vary by 10-20 %, so the numbers never fail the build. Compare
+  # results downloaded from two runs, or run `npm run bench` locally.
+  bench:
+    needs: test
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Benchmarks
+        run: npm run bench -- --outputJson bench-results.json
+
+      - name: Upload benchmark results
+        uses: actions/upload-artifact@v5
+        with:
+          name: bench-results
+          path: bench-results.json
