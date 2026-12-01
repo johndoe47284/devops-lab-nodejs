@@ -110,7 +110,8 @@ npm run dev:frontend        # app on http://localhost:5173 (Vite proxies /api to
 - `frontend/src/components/` – presentational components, each with `propTypes`
 
 **Build and deploy.** `npm run build` (root) installs the frontend and builds it into `public/` (git-ignored).
-On Vercel, `public/` is served from the CDN and `/api/*` by the Express function; `vercel.json` rewrites the
+On Vercel, `public/` is served from the CDN and `/api/*` by the Express function (CI runs `npm run build` before
+`vercel build`, because Vercel's Express preset collects `public/` before running the build command); `vercel.json` rewrites the
 client routes (`/projects/:id`, `/dashboard`) to `index.html` so a reload does not 404. `GET /api` returns the
 greeting the React app reads (Lab 8), since `/` now serves the frontend on Vercel.
 

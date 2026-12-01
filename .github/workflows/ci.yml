@@ -235,6 +235,10 @@ jobs:
         if: steps.vercel.outputs.enabled == 'true'
         run: |
           vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          # Build the frontend into public/ BEFORE vercel build: the Express preset
+          # collects public/ as static files before it runs the build command, so
+          # files created only by that command never reach the CDN.
+          npm run build
           vercel build --token="$VERCEL_TOKEN"
 
       # `vercel deploy` prints the deployment URL on stdout (logs go to stderr)
@@ -302,6 +306,10 @@ jobs:
         if: steps.vercel.outputs.enabled == 'true'
         run: |
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          # Build the frontend into public/ BEFORE vercel build: the Express preset
+          # collects public/ as static files before it runs the build command, so
+          # files created only by that command never reach the CDN.
+          npm run build
           vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy to production (not promoted yet)
