@@ -2,12 +2,23 @@
  * Vitest configuration.
  * NOTE: Vitest does NOT read a "vitest" key in package.json, so the coverage
  * thresholds must live here to be enforced (CI fails if they are not met).
+ *
+ * Two projects (DEVOPS-22) so each level can run on its own:
+ *   npm run test:unit         -> test/unit/**  (pure functions, no HTTP)
+ *   npm run test:integration  -> test/*.test.js (Supertest against the app)
+ *   npm test                  -> both, with one merged coverage report
+ * Playwright smoke tests (test/smoke) and benchmarks (*.bench.js) are not
+ * Vitest tests and are never picked up here.
  */
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
     environment: 'node',
+    projects: [
+      { extends: true, test: { name: 'unit', include: ['test/unit/**/*.test.js'] } },
+      { extends: true, test: { name: 'integration', include: ['test/*.test.js'] } }
+    ],
     coverage: {
       provider: 'v8',
       include: ['src/**/*.js'],

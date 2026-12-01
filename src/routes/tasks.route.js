@@ -10,7 +10,8 @@
  *   DELETE /api/tasks/:id   delete the task and its comments (204)
  */
 import express from 'express'
-import { store, parseId, isNonEmptyString, TASK_STATUSES } from '../data/store.js'
+import { store, parseId } from '../data/store.js'
+import { validateTaskField } from '../utils/validation.js'
 
 const router = express.Router()
 
@@ -29,22 +30,6 @@ function findTask (req, res) {
     return null
   }
   return task
-}
-
-/** Check one field of a PATCH body; returns an error message or null. */
-function validateField (field, value) {
-  switch (field) {
-    case 'title':
-      return isNonEmptyString(value) ? null : 'title must be a non-empty string'
-    case 'description':
-      return typeof value === 'string' ? null : 'description must be a string'
-    case 'status':
-      return TASK_STATUSES.includes(value) ? null : `status must be one of: ${TASK_STATUSES.join(', ')}`
-    case 'assignee':
-      return value === null || isNonEmptyString(value) ? null : 'assignee must be a non-empty string or null'
-    default: // dueDate
-      return value === null || !Number.isNaN(Date.parse(value)) ? null : 'dueDate must be a valid date or null'
-  }
 }
 
 router.get('/', (_req, res) => {
@@ -67,7 +52,7 @@ router.patch('/:id', (req, res) => {
   }
 
   for (const field of fields) {
-    const message = validateField(field, body[field])
+    const message = validateTaskField(field, body[field])
     if (message) return res.status(400).json({ error: true, message })
   }
 
@@ -91,7 +76,7 @@ router.put('/:id', (req, res) => {
     dueDate: body.dueDate ?? null
   }
   for (const field of EDITABLE_FIELDS) {
-    const message = validateField(field, next[field])
+    const message = validateTaskField(field, next[field])
     if (message) return res.status(400).json({ error: true, message })
   }
 

@@ -45,6 +45,10 @@ describe('computeTaskStats', () => {
     expect(computeTaskStats(tasks, now).completionRate).toBe(33)
   })
 
+  it('throws on a task with an unknown status', () => {
+    expect(() => computeTaskStats([{ status: 'blocked' }], now)).toThrow('unknown task status: blocked')
+  })
+
   it('uses the current date by default', () => {
     expect(computeTaskStats([{ status: 'todo', dueDate: '2000-01-01' }]).overdue).toBe(1)
   })

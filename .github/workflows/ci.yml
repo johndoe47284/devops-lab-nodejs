@@ -4,11 +4,40 @@ on:
   push:
     branches: [ "main" ]
   pull_request:
-    branches: [ "main" ]
+    # Every PR, including the ones stacked on another feature branch
   workflow_dispatch: {}
 
+# A new push on the same branch cancels the run that is still going
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+# Least privilege for the GITHUB_TOKEN
+permissions:
+  contents: read
+
 jobs:
-  build-and-test:
+  # Lint does not depend on the Node version: run it once, before the matrix
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+  test:
+    needs: lint
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -17,30 +46,26 @@ jobs:
         node-version: [20, 22]
 
     steps:
-      # 1) Checkout source
       - name: Checkout repository
         uses: actions/checkout@v5
 
-      # 2) Setup Node with caching for npm
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
           node-version: ${{ matrix.node-version }}
           cache: npm
 
-      # 3) Install dependencies
       - name: Install dependencies
         run: npm ci
 
-      # 4) Lint
-      - name: Lint
-        run: npm run lint
+      # Unit first: a few hundred ms, the fastest feedback when logic breaks
+      - name: Unit tests
+        run: npm run test:unit
 
-      # 5) Test with coverage
-      - name: Test (with coverage)
-        run: npm test -- --coverage
+      # Both projects again with one merged coverage report (quality gate)
+      - name: Unit + integration tests (with coverage)
+        run: npm run coverage
 
-      # 6) Upload coverage folder as an artifact (viewable in Actions UI)
       - name: Upload coverage artifact
         uses: actions/upload-artifact@v5
         if: always()

@@ -10,11 +10,10 @@
  *   DELETE /api/tasks/:taskId/comments/:id   delete a comment (DEVOPS-20)
  */
 import express from 'express'
-import { store, nextId, parseId, isNonEmptyString } from '../data/store.js'
+import { store, nextId, parseId } from '../data/store.js'
+import { validateComment } from '../utils/validation.js'
 
 const router = express.Router({ mergeParams: true })
-
-const MAX_CONTENT_LENGTH = 2000
 
 /** Resolve the task from :taskId, or send the 400/404 answer and return null. */
 function findTask (req, res) {
@@ -46,17 +45,6 @@ function findComment (req, res) {
     return null
   }
   return comment
-}
-
-/** Check { author, content }; returns an error message or null. */
-function validateComment ({ author, content }) {
-  if (!isNonEmptyString(author) || !isNonEmptyString(content)) {
-    return 'Missing required fields: author, content'
-  }
-  if (content.length > MAX_CONTENT_LENGTH) {
-    return `content must be at most ${MAX_CONTENT_LENGTH} characters`
-  }
-  return null
 }
 
 router.get('/', (req, res) => {
