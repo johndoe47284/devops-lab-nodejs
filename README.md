@@ -148,6 +148,7 @@ If you install **GitHub for Jira**, issues will link automatically when the key 
 3. `smoke` – Playwright starts the real server and runs the smoke tests; HTML report uploaded as an artifact
 4. `bench` – benchmarks, results uploaded as `bench-results.json` (never fails the build: shared runners are noisy)
 5. `perf` – after `smoke`: load test with autocannon, fails when an objective is missed
+6. `deploy-preview` (PRs) / `deploy-production` (`main`) – Vercel, see **Deploy** below
 
 `.github/workflows/stress.yml` runs the stress test (read and write) by hand from the Actions tab, with custom
 stages, and every weekday night on `main`. The breaking point is written in the job summary.
@@ -159,6 +160,47 @@ A newer push on the same branch cancels the run still in progress (`concurrency`
 > ```md
 > ![CI](https://github.com/<org>/<repo>/actions/workflows/ci.yml/badge.svg)
 > ```
+
+---
+
+## Deploy (Vercel)
+
+The app is deployed by GitHub Actions with the Vercel CLI, only after lint, tests, smoke and perf have passed.
+`vercel.json` turns off Vercel's own Git deployments so that a commit is never deployed twice or untested.
+Vercel runs `src/app.js` (it exports the Express app) as a single Vercel Function, no `app.listen` needed.
+
+| Event | What happens |
+|---|---|
+| PR from this repo | preview deployment → Playwright smoke tests on the preview URL (shown on the PR as the `preview` environment) |
+| push on `main` | production deployment **without** switching the domain → smoke tests on it → `vercel promote` to the production domain |
+
+A production deployment that fails the smoke tests is never promoted, so users keep the previous version.
+
+### One-time setup
+
+1. `vercel login`, then `vercel link` at the repo root (creates the project and `.vercel/project.json`, git-ignored).
+2. In `.vercel/project.json`, copy `orgId` and `projectId`.
+3. Create a token: Vercel > Account Settings > Tokens.
+4. Vercel project > Settings > Deployment Protection > **Protection Bypass for Automation**: generate a secret.
+   Previews are protected by Vercel Authentication; the smoke tests send it in the `x-vercel-protection-bypass` header.
+5. GitHub > Settings > Secrets and variables > Actions, add:
+   `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_AUTOMATION_BYPASS_SECRET`.
+
+Until these secrets exist the deploy jobs are skipped with a warning (the pipeline stays green).
+
+Run the smoke tests against any deployment by hand:
+
+```bash
+BASE_URL=https://<deployment>.vercel.app VERCEL_AUTOMATION_BYPASS_SECRET=<secret> npm run test:smoke
+```
+
+> **In-memory data on Vercel.** `src/data/store.js` lives in the memory of one function instance. Vercel can run
+> several instances and recycle them at any time, so data created with POST/PUT/DELETE may disappear or differ
+> between two requests. Reads of the seed data are reliable (that is all the smoke tests use). Persistent data
+> needs the database layer (PostgreSQL in the SDD).
+>
+> Do not run `test:perf` or `test:stress` against Vercel: every request is a billed function invocation and
+> Vercel may rate-limit the traffic as an attack.
 
 ---
 

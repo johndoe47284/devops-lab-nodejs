@@ -60,3 +60,6 @@ bench-results*.json
 
 # Stress test logs
 stress-*.log
+
+# Vercel CLI (vercel link / vercel pull)
+.vercel/
