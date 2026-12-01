@@ -1,0 +1,69 @@
+name: Stress test
+
+# Long and noisy: never on PRs. Run it by hand (Actions > Stress test > Run
+# workflow) or let the nightly schedule run it on main.
+on:
+  workflow_dispatch:
+    inputs:
+      stages:
+        description: 'Connections per stage, comma separated'
+        default: '10,50,100,250,500,1000'
+        required: true
+      stage_seconds:
+        description: 'Duration of each stage (seconds)'
+        default: '10'
+        required: true
+  schedule:
+    # 02:00 UTC = 03:00 Paris (winter time), Monday to Friday
+    - cron: '0 2 * * 1-5'
+
+permissions:
+  contents: read
+
+jobs:
+  stress:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [read, write]
+    env:
+      STRESS_MODE: ${{ matrix.mode }}
+      STRESS_STAGES: ${{ inputs.stages || '10,50,100,250,500,1000' }}
+      STRESS_STAGE_SECONDS: ${{ inputs.stage_seconds || '10' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Fails only if the server crashes or does not recover after the load
+      - name: Stress test (${{ matrix.mode }})
+        run: |
+          set -o pipefail
+          npm run test:stress 2>&1 | tee stress-${{ matrix.mode }}.log
+
+      - name: Job summary
+        if: always()
+        run: |
+          {
+            echo "## Stress test: ${{ matrix.mode }}"
+            echo '```'
+            tail -n 20 stress-${{ matrix.mode }}.log
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: stress-${{ matrix.mode }}
+          path: stress-${{ matrix.mode }}.log

@@ -57,3 +57,6 @@ test-results/
 
 # Benchmark results (npm run bench -- --outputJson ...)
 bench-results*.json
+
+# Stress test logs
+stress-*.log
