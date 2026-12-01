@@ -7,8 +7,9 @@
  *   npm run test:unit         -> test/unit/**  (pure functions, no HTTP)
  *   npm run test:integration  -> test/*.test.js (Supertest against the app)
  *   npm test                  -> both, with one merged coverage report
- * Playwright smoke tests (test/smoke) and benchmarks (*.bench.js) are not
- * Vitest tests and are never picked up here.
+ *   npm run bench             -> test/bench/** (DEVOPS-24, `bench` project)
+ * Playwright smoke tests (test/smoke) are not Vitest tests and are never
+ * picked up here.
  */
 import { defineConfig } from 'vitest/config'
 
@@ -16,8 +17,11 @@ export default defineConfig({
   test: {
     environment: 'node',
     projects: [
-      { extends: true, test: { name: 'unit', include: ['test/unit/**/*.test.js'] } },
-      { extends: true, test: { name: 'integration', include: ['test/*.test.js'] } }
+      { extends: true, test: { name: 'unit', include: ['test/unit/**/*.test.js'], benchmark: { include: [] } } },
+      { extends: true, test: { name: 'integration', include: ['test/*.test.js'], benchmark: { include: [] } } },
+      // Benchmarks only (npm run bench); without this project every project
+      // above would pick up the *.bench.js files and run them twice
+      { extends: true, test: { name: 'bench', include: [], benchmark: { include: ['test/bench/**/*.bench.js'] } } }
     ],
     coverage: {
       provider: 'v8',
