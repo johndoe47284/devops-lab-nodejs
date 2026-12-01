@@ -4,14 +4,10 @@
     "deploymentEnabled": false
   },
   "buildCommand": "npm run build",
-  "rewrites": [
-    {
-      "source": "/projects/:id",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/dashboard",
-      "destination": "/index.html"
-    }
+  "routes": [
+    { "src": "^/$", "dest": "/index.html" },
+    { "handle": "filesystem" },
+    { "src": "^/projects/[^/]+$", "dest": "/index.html", "check": true },
+    { "src": "^/dashboard$", "dest": "/index.html", "check": true }
   ]
 }
