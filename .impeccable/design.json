@@ -1,0 +1,429 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T23:09:59.357Z",
+  "title": "Design System: TaskFlow",
+  "extensions": {
+    "colorMeta": {
+      "cabinet": {
+        "role": "primary",
+        "displayName": "Steel Cabinet Green",
+        "canonical": "#24443a",
+        "tonalRamp": [
+          "#030e0a",
+          "#112c24",
+          "#2c4c42",
+          "#4d6e63",
+          "#709286",
+          "#99b5ab",
+          "#c5d5cf",
+          "#eaf0ee"
+        ]
+      },
+      "cabinet-deep": {
+        "role": "primary",
+        "displayName": "Deep Cabinet",
+        "canonical": "#182f28",
+        "tonalRamp": [
+          "#050d0a",
+          "#182b25",
+          "#334b43",
+          "#546c64",
+          "#769087",
+          "#9eb4ac",
+          "#c8d4d0",
+          "#ebf0ee"
+        ]
+      },
+      "cabinet-ink": {
+        "role": "primary",
+        "displayName": "Cabinet Label Ink",
+        "canonical": "#cfe0d8",
+        "tonalRamp": [
+          "#070d0a",
+          "#1e2924",
+          "#3b4942",
+          "#5b6a63",
+          "#7e8d86",
+          "#a5b2ab",
+          "#ccd3cf",
+          "#ecefee"
+        ]
+      },
+      "ground": {
+        "role": "neutral",
+        "displayName": "Cool Ground",
+        "canonical": "#eef1f4",
+        "tonalRamp": [
+          "#0a0b0c",
+          "#252729",
+          "#434548",
+          "#646669",
+          "#87898c",
+          "#acaeb0",
+          "#d0d1d2",
+          "#eeeeef"
+        ]
+      },
+      "drawer": {
+        "role": "neutral",
+        "displayName": "Drawer Grey",
+        "canonical": "#e3e8ee",
+        "tonalRamp": [
+          "#0a0b0d",
+          "#24272b",
+          "#41454a",
+          "#62666c",
+          "#858a8f",
+          "#aaaeb3",
+          "#cfd1d4",
+          "#eeeeef"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Card White",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "#0b0b0b",
+          "#262626",
+          "#454545",
+          "#666666",
+          "#898989",
+          "#aeaeae",
+          "#d1d1d1",
+          "#eeeeee"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Catalogue Ink",
+        "canonical": "#1d2330",
+        "tonalRamp": [
+          "#090b11",
+          "#212632",
+          "#3e4553",
+          "#5f6676",
+          "#81899a",
+          "#a8aebc",
+          "#cdd1d9",
+          "#edeef1"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Faded Ink",
+        "canonical": "#4a5263",
+        "tonalRamp": [
+          "#080b11",
+          "#202633",
+          "#3d4555",
+          "#5e6678",
+          "#80899c",
+          "#a7aebe",
+          "#cdd1da",
+          "#edeef2"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule Grey",
+        "canonical": "#c9d0da",
+        "tonalRamp": [
+          "#090b0e",
+          "#22272d",
+          "#40454e",
+          "#60676f",
+          "#838a93",
+          "#a9aeb6",
+          "#ced1d6",
+          "#edeef0"
+        ]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Field Steel",
+        "canonical": "#7b8597",
+        "tonalRamp": [
+          "#080b11",
+          "#202733",
+          "#3c4555",
+          "#5d6678",
+          "#808a9c",
+          "#a6aebd",
+          "#ccd1da",
+          "#edeef2"
+        ]
+      },
+      "ruling": {
+        "role": "neutral",
+        "displayName": "Ruling Blue",
+        "canonical": "#d6e4f3",
+        "tonalRamp": [
+          "#070c10",
+          "#1e2731",
+          "#3b4652",
+          "#5b6874",
+          "#7e8b98",
+          "#a5afbb",
+          "#ccd2d8",
+          "#eceff1"
+        ]
+      },
+      "red": {
+        "role": "alarm",
+        "displayName": "Catalogue Red",
+        "canonical": "#c8382c",
+        "tonalRamp": [
+          "#260000",
+          "#5e0000",
+          "#8e0000",
+          "#b8261d",
+          "#e25143",
+          "#fd8777",
+          "#ffbdb2",
+          "#ffe8e3"
+        ]
+      },
+      "red-deep": {
+        "role": "alarm",
+        "displayName": "Deep Red",
+        "canonical": "#a32c22",
+        "tonalRamp": [
+          "#220000",
+          "#570000",
+          "#850403",
+          "#ae372c",
+          "#d75d4f",
+          "#f38e7f",
+          "#fcc0b7",
+          "#ffe9e5"
+        ]
+      },
+      "todo": {
+        "role": "status",
+        "displayName": "Catalogue Blue",
+        "canonical": "#3d6fb6",
+        "tonalRamp": [
+          "#000923",
+          "#002359",
+          "#104386",
+          "#3466ac",
+          "#578ad3",
+          "#86b0ed",
+          "#bbd3f6",
+          "#e6effc"
+        ]
+      },
+      "in-progress": {
+        "role": "status",
+        "displayName": "Rust Card",
+        "canonical": "#a8571a",
+        "tonalRamp": [
+          "#1d0200",
+          "#4c0b00",
+          "#762900",
+          "#9d4d08",
+          "#c47138",
+          "#e19c71",
+          "#f0c7af",
+          "#faebe2"
+        ]
+      },
+      "done": {
+        "role": "status",
+        "displayName": "Ledger Green",
+        "canonical": "#2f7a48",
+        "tonalRamp": [
+          "#001102",
+          "#00320b",
+          "#005425",
+          "#2c7745",
+          "#529c68",
+          "#84be93",
+          "#bbdbc1",
+          "#e6f2e9"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "figure": {
+        "displayName": "Figure",
+        "purpose": "Dashboard numerals under their tabs; scale contrast carries the dashboard."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page titles (28px under 600px)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Section titles."
+      },
+      "card-title": {
+        "displayName": "Card title",
+        "purpose": "Index card heading above the red rule."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Running text and descriptions."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels, count tabs, table headers."
+      },
+      "card-id": {
+        "displayName": "Card id",
+        "purpose": "Monospace task ids on the card line; the only monospace use."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "file-in",
+        "value": "150ms cubic-bezier(0.16, 1, 0.3, 1), translateY(-8px) to none",
+        "purpose": "A new or moved card slides into its drawer; disabled under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "figures-3up",
+        "value": "1080px"
+      },
+      {
+        "name": "stack",
+        "value": "960px"
+      },
+      {
+        "name": "narrow",
+        "value": "600px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Neutral and primary actions: create, add.",
+      "html": "<button class=\"ds-btn-primary\">Add task</button>",
+      "css": ".ds-btn-primary{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;height:44px;padding:0 20px;border:1px solid var(--cabinet,#24443a);border-radius:0;background:var(--cabinet,#24443a);color:#fff;font-size:16px;font-weight:700;white-space:nowrap;cursor:pointer}.ds-btn-primary:hover{background:var(--cabinet-deep,#182f28);border-color:var(--cabinet-deep,#182f28)}.ds-btn-primary:focus-visible{outline:2px solid var(--cabinet,#24443a);outline-offset:2px}"
+    },
+    {
+      "name": "Quiet Button",
+      "kind": "button",
+      "refersTo": "button-quiet",
+      "description": "Secondary actions such as reloading the dashboard.",
+      "html": "<button class=\"ds-btn-quiet\">Reload</button>",
+      "css": ".ds-btn-quiet{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;height:44px;padding:0 20px;border:1px solid var(--cabinet,#24443a);border-radius:0;background:transparent;color:var(--cabinet,#24443a);font-size:16px;font-weight:700;cursor:pointer}.ds-btn-quiet:hover{background:var(--card,#fff);color:var(--cabinet-deep,#182f28)}.ds-btn-quiet:focus-visible{outline:2px solid var(--cabinet,#24443a);outline-offset:2px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Destructive confirmation only, inside a delete confirm row.",
+      "html": "<button class=\"ds-btn-danger\">Delete project</button>",
+      "css": ".ds-btn-danger{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;height:36px;padding:0 14px;border:1px solid var(--red,#c8382c);border-radius:0;background:var(--red,#c8382c);color:#fff;font-size:16px;font-weight:700;cursor:pointer}.ds-btn-danger:hover{background:#a32c22;border-color:#a32c22}.ds-btn-danger:focus-visible{outline:2px solid var(--cabinet,#24443a);outline-offset:2px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Square 44px field with a bold label above.",
+      "html": "<label class=\"ds-field\"><span>Title</span><input class=\"ds-input\" placeholder=\"New task\"></label>",
+      "css": ".ds-field{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;display:flex;flex-direction:column;gap:4px}.ds-field span{font-size:14px;font-weight:700;color:var(--ink-2,#4a5263)}.ds-input{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;height:44px;padding:0 12px;border:1px solid var(--field,#7b8597);border-radius:0;background:var(--card,#fff);color:var(--ink,#1d2330);font-size:16px}.ds-input:focus-visible{outline:2px solid var(--cabinet,#24443a);outline-offset:2px}"
+    },
+    {
+      "name": "Top Bar",
+      "kind": "nav",
+      "refersTo": "topbar",
+      "description": "The steel cabinet shell with wordmark and two links.",
+      "html": "<header class=\"ds-topbar\"><a class=\"ds-wordmark\" href=\"#\">TaskFlow</a><nav><a class=\"ds-nav ds-nav-active\" href=\"#\">Projects</a><a class=\"ds-nav\" href=\"#\">Dashboard</a></nav></header>",
+      "css": ".ds-topbar{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;height:64px;display:flex;align-items:center;gap:40px;padding:0 24px;background:var(--cabinet,#24443a);color:#fff}.ds-topbar nav{display:flex;gap:28px}.ds-wordmark{color:#fff;font-size:20px;font-weight:700;letter-spacing:.01em;text-decoration:none}.ds-nav{color:var(--cabinet-ink,#cfe0d8);text-decoration:none;padding:4px 0}.ds-nav:hover{color:#fff}.ds-nav-active{color:#fff;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:8px}.ds-topbar a:focus-visible{outline:2px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Index Card",
+      "kind": "card",
+      "refersTo": "index-card",
+      "description": "A task: title over a red rule, details on 32px blue ruling.",
+      "html": "<article class=\"ds-card\"><h3 class=\"ds-card-title\">Write the API tests</h3><div class=\"ds-card-lines\"><p class=\"ds-card-row\"><span>Alice</span><span class=\"ds-due\">due 2026-12-10</span></p><p class=\"ds-card-row\"><span class=\"ds-card-id\">T-0003</span><span class=\"ds-link\">Delete</span></p></div></article>",
+      "css": ".ds-card{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;max-width:340px;padding:12px 16px 4px;background:var(--card,#fff);border:1px solid var(--rule,#c9d0da);border-radius:0;color:var(--ink,#1d2330);font-size:16px}.ds-card-title{margin:0;padding-bottom:8px;border-bottom:1px solid var(--red,#c8382c);font-size:18px;line-height:1.3}.ds-card-lines{line-height:32px;background-image:repeating-linear-gradient(to bottom,transparent 0 31px,var(--ruling,#d6e4f3) 31px 32px)}.ds-card-row{margin:0;display:flex;justify-content:space-between;gap:12px;min-height:32px}.ds-due{font-variant-numeric:tabular-nums;text-align:right}.ds-card-id{font:13px/32px ui-monospace,'SF Mono',Menlo,monospace;color:var(--ink-2,#4a5263)}.ds-link{color:var(--ink-2,#4a5263);text-decoration:underline;text-underline-offset:3px;cursor:pointer}.ds-link:hover{color:var(--red,#c8382c)}"
+    },
+    {
+      "name": "Column Tab and Drawer",
+      "kind": "custom",
+      "refersTo": "tab-column",
+      "description": "Signature: a card-stock tab heading a drawer edged in its tone.",
+      "html": "<section class=\"ds-col\"><div class=\"ds-tab\"><span>In progress</span><span class=\"ds-n\">2</span></div><div class=\"ds-drawer\"><div class=\"ds-mini\">Index card</div></div></section>",
+      "css": ".ds-col{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;--tone:var(--in-progress,#a8571a);max-width:320px}.ds-tab{display:inline-flex;align-items:baseline;gap:14px;padding:10px 18px 8px;background:var(--tone);color:#fff;font-size:17px;font-weight:700}.ds-n{font-variant-numeric:tabular-nums}.ds-drawer{display:flex;flex-direction:column;gap:14px;min-height:140px;padding:16px;background:var(--drawer,#e3e8ee);border-top:4px solid var(--tone)}.ds-mini{padding:12px 16px;background:var(--card,#fff);border:1px solid var(--rule,#c9d0da)}"
+    },
+    {
+      "name": "Figure Tab",
+      "kind": "custom",
+      "refersTo": "figure",
+      "description": "Signature: dashboard figure, a tone tab over a large tabular numeral on a 4px tone rule.",
+      "html": "<div class=\"ds-fig\"><span class=\"ds-fig-label\">Done</span><span class=\"ds-fig-n\">12</span></div>",
+      "css": ".ds-fig{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;--tone:var(--done,#2f7a48);display:flex;flex-direction:column;align-items:flex-start;max-width:200px;color:var(--ink,#1d2330)}.ds-fig-label{padding:8px 14px 6px;background:var(--tone);color:#fff;font-weight:700}.ds-fig-n{align-self:stretch;padding-top:8px;border-top:4px solid var(--tone);font-size:64px;line-height:1;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Count Tab",
+      "kind": "custom",
+      "refersTo": "count",
+      "description": "Project-row miniature: 14px tone tab above a right-aligned 24px numeral on a 3px tone rule.",
+      "html": "<dl class=\"ds-count\"><dt>To do</dt><dd>3</dd></dl>",
+      "css": ".ds-count{font-family:'Atkinson Hyperlegible',system-ui,sans-serif;--tone:var(--todo,#3d6fb6);display:flex;flex-direction:column;align-items:flex-start;width:112px;margin:0;color:var(--ink,#1d2330)}.ds-count dt{padding:3px 8px 2px;background:var(--tone);color:#fff;font-size:14px;font-weight:700}.ds-count dd{margin:0;align-self:stretch;padding-top:2px;border-top:3px solid var(--tone);text-align:right;font-size:24px;line-height:1.2;font-weight:700;font-variant-numeric:tabular-nums}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Card Catalogue",
+    "overview": "Every task is a white index card filed in a drawer behind a card-stock tab, and the whole application sits inside a steel cabinet painted institutional green. The board is a catalogue drawer opened flat: three equal drawers, each headed by a protruding coloured tab carrying its status name and count. Cards carry the marks of real catalogue stock: a red rule under the heading and faint blue ruled lines that the details sit on.\n\nThe system is flat, ruled and square. Depth comes from paper on paper (white card on pale drawer on cool grey ground), never from shadow. Structure is drawn with one-pixel rules and four-pixel tone edges; nothing is rounded. Colour is rationed by job: the three card-stock tones name a status and do nothing else, red marks the card's header rule and anything that is wrong (overdue, errors, destructive confirmation), and the cabinet green owns the shell and every neutral action.\n\nDensity is moderate and legible from the back of a room: one typeface, Atkinson Hyperlegible, at generous sizes, with tabular figures wherever numbers are compared.",
+    "keyCharacteristics": [
+      "Card-stock tab dividers head every status column, dashboard figure and project count.",
+      "White index cards with a one-pixel red header rule and 32px blue ruling.",
+      "Steel-cabinet green shell; cool grey-blue ground; pale drawer wells.",
+      "One-pixel rules, square corners everywhere, no shadows.",
+      "One family (Atkinson Hyperlegible) for all text; monospace only for card ids.",
+      "Tabular numerals; numbers right-aligned in tables, counts and due dates."
+    ],
+    "rules": [
+      {
+        "name": "The Status-Only Rule",
+        "body": "The three card-stock tones mean status and nothing else. A new surface never uses blue, rust or green as an accent, a link or a button.",
+        "section": "colors"
+      },
+      {
+        "name": "The Red Means Rule-or-Wrong Rule",
+        "body": "Red appears in exactly two jobs: the header rule under a card or project name, and something that needs attention (overdue, error, destructive). Never as a brand accent.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Atkinson Hyperlegible sets every word; monospace is reserved for card ids. No display face, no second family.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Every count, date and percentage uses tabular numerals; in tables, project counts and card due dates they are right-aligned.",
+        "section": "typography"
+      },
+      {
+        "name": "The Paper-Not-Light Rule",
+        "body": "Separation comes from a lighter sheet and a one-pixel rule, never from a shadow, blur or glow.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "Do head every status grouping with a card-stock tab in its tone, and edge its container in the same tone (4px for drawers and figures, 3px for counts).",
+      "Do keep every corner square (0px) and every border one pixel.",
+      "Do put a one-pixel red rule under the title of any card-like record (task cards, project names).",
+      "Do set numbers in tabular figures and right-align them wherever they are compared in a row or column.",
+      "Do separate surfaces with paper tone and a rule-grey line: card white on drawer grey on cool ground.",
+      "Do keep primary and neutral actions in cabinet green, and destructive confirmation in red."
+    ],
+    "donts": [
+      "Don't use the status tones (todo, in-progress, done) for anything but status.",
+      "Don't use red decoratively; it is the header rule or a warning.",
+      "Don't add shadows, glows or rounded corners.",
+      "Don't introduce a second typeface or use monospace for anything but card ids.",
+      "Don't wrap status in pills or chips; status is a tab or a tone edge."
+    ]
+  }
+}

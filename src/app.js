@@ -25,7 +25,11 @@ const app = express()
 app.use(express.json())
 
 // Simple root + health endpoints
-app.get('/', (_req, res) => res.json({ ok: true, message: 'Hello from CI/CD demo 👋' }))
+const greeting = { ok: true, message: 'Hello from CI/CD demo 👋' }
+app.get('/', (_req, res) => res.json(greeting))
+// Lab 8: the React app reads the greeting under /api. On Vercel, / serves the
+// frontend (public/index.html) from the CDN, so /api is the greeting there.
+app.get('/api', (_req, res) => res.json(greeting))
 app.get('/health', (_req, res) => res.status(200).send('OK'))
 
 // Auto-mount all routers placed under src/routes/auto

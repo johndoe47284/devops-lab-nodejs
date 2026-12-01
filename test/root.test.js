@@ -18,3 +18,11 @@ describe('GET /', () => {
     expect(res.status).toBe(404)
   })
 })
+
+describe('GET /api', () => {
+  it('returns the same JSON greeting for the React app (Lab 8)', async () => {
+    const res = await request(app).get('/api')
+    expect(res.status).toBe(200)
+    expect(res.body).toEqual({ ok: true, message: 'Hello from CI/CD demo 👋' })
+  })
+})

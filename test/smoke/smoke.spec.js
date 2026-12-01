@@ -19,8 +19,8 @@ test.describe('smoke', () => {
     expect(await res.text()).toBe('OK')
   })
 
-  test('GET / answers the JSON greeting', async ({ request }) => {
-    const res = await request.get('/')
+  test('GET /api answers the JSON greeting', async ({ request }) => {
+    const res = await request.get('/api')
     expect(res.ok()).toBe(true)
     expect(await res.json()).toMatchObject({ ok: true })
   })
@@ -73,5 +73,24 @@ test.describe('smoke', () => {
     const res = await request.get('/boom')
     expect(res.status()).toBe(500)
     expect(await res.json()).toMatchObject({ error: true })
+  })
+})
+
+// The React frontend (frontend/, built into public/) is served by Vercel's CDN,
+// not by `npm start`, so these checks only run against a deployed https target.
+test.describe('frontend', () => {
+  test.skip(!process.env.BASE_URL?.startsWith('https://'), 'the frontend is only served on a Vercel deployment')
+
+  test('GET / serves the React app', async ({ request }) => {
+    const res = await request.get('/')
+    expect(res.status()).toBe(200)
+    expect(res.headers()['content-type']).toContain('text/html')
+    expect(await res.text()).toContain('<div id="root"></div>')
+  })
+
+  test('a client-side route (/dashboard) is rewritten to the React app', async ({ request }) => {
+    const res = await request.get('/dashboard')
+    expect(res.status()).toBe(200)
+    expect(await res.text()).toContain('<div id="root"></div>')
   })
 })

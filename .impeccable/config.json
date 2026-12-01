@@ -1,0 +1,26 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/assigned.html"
+        ],
+        "createdAt": "2026-12-01T23:02:26.023Z",
+        "reason": "Claude: throwaway decision-round sketch (first-viewport mockup, never shipped); the shipping build's heading outline is fixed in frontend/src"
+      },
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          ".impeccable/mocks/decision/model-pick.html"
+        ],
+        "createdAt": "2026-12-01T23:02:26.049Z",
+        "reason": "Claude: throwaway decision-round sketch (first-viewport mockup, never shipped); the shipping build's heading outline is fixed in frontend/src"
+      }
+    ]
+  }
+}
