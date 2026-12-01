@@ -12,6 +12,7 @@
 import express from 'express'
 import { store, parseId } from '../data/store.js'
 import { validateTaskField } from '../utils/validation.js'
+import { paginateItems, parsePagination } from '../utils/pagination.js'
 
 const router = express.Router()
 
@@ -32,8 +33,14 @@ function findTask (req, res) {
   return task
 }
 
-router.get('/', (_req, res) => {
-  res.status(200).json(store.tasks)
+router.get('/', (req, res) => {
+  const pagination = parsePagination(req.query)
+  if (pagination?.error) {
+    return res.status(400).json({ error: true, message: pagination.error })
+  }
+  if (!pagination) return res.status(200).json(store.tasks)
+
+  res.status(200).json(paginateItems(store.tasks, pagination))
 })
 
 router.get('/:id', (req, res) => {
