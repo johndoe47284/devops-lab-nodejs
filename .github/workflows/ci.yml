@@ -294,10 +294,13 @@ jobs:
           VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
         run: npm run test:smoke
 
+      # `vercel promote` does not read VERCEL_ORG_ID (unlike pull/build/deploy):
+      # without --scope it looks the deployment up in the token's default scope
+      # and fails with "Deployment belongs to a different team".
       - name: Promote to the production domain
         if: steps.vercel.outputs.enabled == 'true'
         run: |
-          vercel promote "${{ steps.deploy.outputs.url }}" --yes --token="$VERCEL_TOKEN"
+          vercel promote "${{ steps.deploy.outputs.url }}" --scope="$VERCEL_ORG_ID" --yes --token="$VERCEL_TOKEN"
           echo "Promoted to production: ${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload Playwright report
