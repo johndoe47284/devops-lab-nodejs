@@ -54,3 +54,6 @@ Thumbs.db
 # Playwright reports
 playwright-report/
 test-results/
+
+# Benchmark results (npm run bench -- --outputJson ...)
+bench-results*.json
