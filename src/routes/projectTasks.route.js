@@ -8,6 +8,7 @@
  */
 import express from 'express'
 import { store, nextId, parseId, isNonEmptyString, TASK_STATUSES } from '../data/store.js'
+import { paginateItems, parsePagination } from '../utils/pagination.js'
 
 const router = express.Router({ mergeParams: true })
 
@@ -43,7 +44,13 @@ router.get('/', (req, res) => {
     tasks = tasks.filter(t => `${t.title} ${t.description}`.toLowerCase().includes(needle))
   }
 
-  res.status(200).json(tasks)
+  const pagination = parsePagination(req.query)
+  if (pagination?.error) {
+    return res.status(400).json({ error: true, message: pagination.error })
+  }
+  if (!pagination) return res.status(200).json(tasks)
+
+  res.status(200).json(paginateItems(tasks, pagination))
 })
 
 router.post('/', (req, res) => {

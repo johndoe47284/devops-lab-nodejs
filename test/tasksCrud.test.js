@@ -16,6 +16,23 @@ describe('GET /api/tasks', () => {
     expect(res.body).toHaveLength(store.tasks.length)
     expect(new Set(res.body.map(t => t.projectId)).size).toBeGreaterThan(1)
   })
+
+  it('paginates tasks when page or limit is supplied', async () => {
+    const res = await request(app).get('/api/tasks?page=2&limit=2')
+    expect(res.status).toBe(200)
+    expect(res.body.data.map(task => task.id)).toEqual([3, 4])
+    expect(res.body.pagination).toEqual({ page: 2, limit: 2, total: 4, totalPages: 2 })
+  })
+
+  it.each([
+    ['page=0', 'page must be a positive integer'],
+    ['limit=101', 'limit must not exceed 100'],
+    ['page=1.5', 'page must be a positive integer']
+  ])('rejects invalid pagination query %s', async (query, message) => {
+    const res = await request(app).get(`/api/tasks?${query}`)
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error: true, message })
+  })
 })
 
 describe('PUT /api/tasks/:id', () => {

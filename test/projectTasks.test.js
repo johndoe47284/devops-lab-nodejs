@@ -42,6 +42,19 @@ describe('GET /api/projects/:projectId/tasks', () => {
     expect(res.body).toEqual([])
   })
 
+  it('filters before paginating and reports the filtered total', async () => {
+    const res = await request(app).get('/api/projects/1/tasks?status=todo&page=1&limit=1')
+    expect(res.status).toBe(200)
+    expect(res.body.data.map(task => task.id)).toEqual([3])
+    expect(res.body.pagination).toEqual({ page: 1, limit: 1, total: 1, totalPages: 1 })
+  })
+
+  it('rejects invalid pagination values', async () => {
+    const res = await request(app).get('/api/projects/1/tasks?page=-1')
+    expect(res.status).toBe(400)
+    expect(res.body).toEqual({ error: true, message: 'page must be a positive integer' })
+  })
+
   it('handles tasks without assignee when filtering by assignee', async () => {
     const res = await request(app).get('/api/projects/2/tasks?assignee=nobody')
     expect(res.body).toEqual([])
