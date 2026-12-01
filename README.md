@@ -95,6 +95,11 @@ npx newman run "postman/TaskFlow API Postman Collection.json"
 |---|---|---|---|---|
 | Unit | Is this function correct? | `test/unit/*.test.js` | `npm run test:unit` | every push / PR |
 | Integration | Does each route answer the right status and body? | `test/*.test.js` (Supertest) | `npm run test:integration` | every push / PR |
+| Smoke | Is the started app alive and wired up? | `test/smoke/*.spec.js` (Playwright) | `npm run test:smoke` | every push / PR, and after each deploy |
+
+**Smoke tests** use Playwright's HTTP `request` fixture (no browser). Without `BASE_URL`, Playwright starts
+`npm start` itself; with `BASE_URL=https://…` it checks an app that is already running (Vercel preview or production).
+They are read-only so they are safe against production. Use `PORT=3105 npm run test:smoke` if port 3000 is taken.
 
 `npm test` runs unit and integration together (two Vitest *projects* declared in `vitest.config.js`).
 Request validation lives in `src/utils/validation.js` so every rule is unit tested without HTTP.
@@ -121,6 +126,7 @@ If you install **GitHub for Jira**, issues will link automatically when the key 
 
 1. `lint` – ESLint, once (Node 22)
 2. `test` – Node 20 and 22: unit tests, then unit + integration with the coverage gate; `coverage/` uploaded as an artifact
+3. `smoke` – Playwright starts the real server and runs the smoke tests; HTML report uploaded as an artifact
 
 A newer push on the same branch cancels the run still in progress (`concurrency`).
 
@@ -146,6 +152,7 @@ postman/          # Postman collection (lab 5)
 test/
   *.test.js       # integration (HTTP) tests
   unit/*.test.js  # pure unit tests (validation, stats, store...)
+  smoke/*.spec.js # Playwright smoke tests (playwright.config.js)
 ```
 
 ---
