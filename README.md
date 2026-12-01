@@ -98,6 +98,7 @@ npx newman run "postman/TaskFlow API Postman Collection.json"
 | Benchmark | How fast is this function, and is the alternative faster? | `test/bench/*.bench.js` (`vitest bench`) | `npm run bench` | every push / PR, informative |
 | Smoke | Is the started app alive and wired up? | `test/smoke/*.spec.js` (Playwright) | `npm run test:smoke` | every push / PR, and after each deploy |
 | Performance | Under a normal load, do we meet our latency / throughput objectives? | `scripts/perf.js` (autocannon) | `npm run test:perf` | every push / PR, blocking |
+| Stress | Where does it break, and does it recover? | `scripts/stress.js` (autocannon) | `npm run test:stress` | `stress.yml`: by hand or nightly |
 
 **Benchmarks** measure the hot functions (dashboard stats, `nextId`, task search) on 100 and 10 000 tasks.
 Compare two versions on the same machine: `npm run bench -- --outputJson base.json`, change the code, then
@@ -109,6 +110,11 @@ It fails when p99 latency > `PERF_P99_MS` (150 ms) or throughput < `PERF_MIN_RPS
 The script starts the server in a separate process (so the load generator does not slow the server it measures);
 set `BASE_URL` to load a server you started yourself. Only GET routes: POSTs would make the in-memory store grow
 during the run. Do not point it at Vercel: every request is a billed function invocation.
+
+**Stress test**: the load goes up in stages (10 → 1000 connections) until a stage breaks (error rate > 1 % or
+p99 > 1 s), then `/health` must answer again. It fails only if the server crashes or does not recover.
+`STRESS_MODE=write` creates tasks instead of reading: on a laptop the store reached ~100 000 tasks in 20 s and the
+max latency ~5 s, which shows the limits of the in-memory store (unbounded memory, `nextId()` scans the whole array).
 
 **Smoke tests** use Playwright's HTTP `request` fixture (no browser). Without `BASE_URL`, Playwright starts
 `npm start` itself; with `BASE_URL=https://…` it checks an app that is already running (Vercel preview or production).
@@ -143,6 +149,9 @@ If you install **GitHub for Jira**, issues will link automatically when the key 
 4. `bench` – benchmarks, results uploaded as `bench-results.json` (never fails the build: shared runners are noisy)
 5. `perf` – after `smoke`: load test with autocannon, fails when an objective is missed
 
+`.github/workflows/stress.yml` runs the stress test (read and write) by hand from the Actions tab, with custom
+stages, and every weekday night on `main`. The breaking point is written in the job summary.
+
 A newer push on the same branch cancels the run still in progress (`concurrency`).
 
 > Badge (enable after first run):
@@ -171,6 +180,7 @@ test/
   bench/*.bench.js # benchmarks (vitest bench)
 scripts/
   perf.js         # performance (load) test, autocannon
+  stress.js       # stress test, autocannon
   lib/target.js   # starts the server in a child process for the load scripts
 ```
 
@@ -184,6 +194,7 @@ scripts/
 - `npm run test:smoke` – Playwright smoke tests
 - `npm run bench` – benchmarks
 - `npm run test:perf` – performance test
+- `npm run test:stress` (`STRESS_MODE=write` for POSTs) – stress test
 - `npm test -- --coverage` (or `npm run coverage`) – with coverage
 - `npm run lint` – ESLint check
 
