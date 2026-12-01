@@ -14,7 +14,8 @@
     "lint": "eslint .",
     "coverage": "vitest run --coverage",
     "test:unit": "vitest run --project unit",
-    "test:integration": "vitest run --project integration"
+    "test:integration": "vitest run --project integration",
+    "test:smoke": "playwright test"
   },
   "dependencies": {
     "dotenv": "^17.2.3",
@@ -23,6 +24,7 @@
   },
   "devDependencies": {
     "@eslint/js": "^9.39.1",
+    "@playwright/test": "^1.65.1",
     "@vitest/coverage-v8": "^4.0.13",
     "eslint": "^8.57.1",
     "eslint-config-standard": "^17.1.0",
