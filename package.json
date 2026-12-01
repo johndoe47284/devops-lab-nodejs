@@ -17,7 +17,8 @@
     "test:integration": "vitest run --project integration",
     "test:smoke": "playwright test",
     "bench": "vitest bench --run",
-    "test:perf": "node scripts/perf.js"
+    "test:perf": "node scripts/perf.js",
+    "test:stress": "node scripts/stress.js"
   },
   "dependencies": {
     "dotenv": "^17.2.3",
