@@ -91,8 +91,13 @@ npx newman run "postman/TaskFlow API Postman Collection.json"
 
 ## Tests
 
-- **Integration tests** (Supertest) target HTTP endpoints in `test/*.test.js`.
-- **Unit tests** target internal logic in `test/unit/*.test.js`.
+| Level | Question it answers | Where | Command | In CI |
+|---|---|---|---|---|
+| Unit | Is this function correct? | `test/unit/*.test.js` | `npm run test:unit` | every push / PR |
+| Integration | Does each route answer the right status and body? | `test/*.test.js` (Supertest) | `npm run test:integration` | every push / PR |
+
+`npm test` runs unit and integration together (two Vitest *projects* declared in `vitest.config.js`).
+Request validation lives in `src/utils/validation.js` so every rule is unit tested without HTTP.
 
 Coverage thresholds (Lines/Functions/Statements ≥ 80%, Branches ≥ 70%) are set in `vitest.config.js`
 (Vitest ignores a `"vitest"` key in `package.json`, so they must live in the config file to be enforced).  
@@ -112,12 +117,12 @@ If you install **GitHub for Jira**, issues will link automatically when the key 
 
 ## CI (GitHub Actions)
 
-A workflow is included at `.github/workflows/ci.yml` that runs on pushes and PRs to `main`:
+`.github/workflows/ci.yml` runs on pushes to `main` and on every PR:
 
-- Install Node and deps
-- `npm run lint`
-- `npm test -- --coverage`
-- Upload `coverage/` as an artifact
+1. `lint` – ESLint, once (Node 22)
+2. `test` – Node 20 and 22: unit tests, then unit + integration with the coverage gate; `coverage/` uploaded as an artifact
+
+A newer push on the same branch cancels the run still in progress (`concurrency`).
 
 > Badge (enable after first run):
 >
@@ -140,7 +145,7 @@ src/
 postman/          # Postman collection (lab 5)
 test/
   *.test.js       # integration (HTTP) tests
-  unit/*.test.js  # pure unit tests
+  unit/*.test.js  # pure unit tests (validation, stats, store...)
 ```
 
 ---
@@ -149,6 +154,7 @@ test/
 
 - `npm run dev` – start dev server with nodemon
 - `npm test` – run all tests (Vitest)
+- `npm run test:unit` / `npm run test:integration` – one level only
 - `npm test -- --coverage` (or `npm run coverage`) – with coverage
 - `npm run lint` – ESLint check
 

@@ -9,7 +9,8 @@
  *   DELETE /api/projects/:id delete a project, its tasks and their comments (DEVOPS-18)
  */
 import express from 'express'
-import { store, nextId, parseId, isNonEmptyString } from '../data/store.js'
+import { store, nextId, parseId } from '../data/store.js'
+import { validateProjectFields } from '../utils/validation.js'
 
 const router = express.Router()
 
@@ -37,8 +38,8 @@ function findProject (req, res) {
  * body is rejected, or null when it is valid. excludeId lets PUT keep its own name.
  */
 function validateProject ({ name, description }, excludeId = null) {
-  if (!isNonEmptyString(name)) return { status: 400, message: 'Missing required field: name' }
-  if (typeof description !== 'string') return { status: 400, message: 'description must be a string' }
+  const message = validateProjectFields({ name, description })
+  if (message) return { status: 400, message }
   const taken = store.projects.some(p =>
     p.id !== excludeId && p.name.toLowerCase() === name.trim().toLowerCase())
   if (taken) return { status: 409, message: 'A project with this name already exists' }
