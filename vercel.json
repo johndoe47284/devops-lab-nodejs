@@ -2,5 +2,12 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "git": {
     "deploymentEnabled": false
-  }
+  },
+  "buildCommand": "npm run build",
+  "routes": [
+    { "src": "^/$", "dest": "/index.html" },
+    { "handle": "filesystem" },
+    { "src": "^/projects/[^/]+$", "dest": "/index.html", "check": true },
+    { "src": "^/dashboard$", "dest": "/index.html", "check": true }
+  ]
 }

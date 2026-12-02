@@ -75,6 +75,31 @@ jobs:
           path: coverage
           if-no-files-found: warn
 
+  # React + Vite frontend (Lab 8): lint with oxlint, then a production build.
+  # The build writes ../public, which Vercel serves from its CDN.
+  frontend:
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v5
+
+      - name: Setup Node
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci --prefix frontend
+
+      - name: Lint frontend
+        run: npm run lint --prefix frontend
+
+      - name: Build frontend
+        run: npm run build --prefix frontend
+
   # Start the real entrypoint (npm start -> src/index.js) and hit it over HTTP.
   # Playwright's webServer option starts the server and waits for /health.
   smoke:
@@ -168,7 +193,7 @@ jobs:
 
   # Every PR from this repository gets its own preview URL, smoke tested
   deploy-preview:
-    needs: perf
+    needs: [perf, frontend]
     if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     environment:
@@ -210,6 +235,10 @@ jobs:
         if: steps.vercel.outputs.enabled == 'true'
         run: |
           vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
+          # Build the frontend into public/ BEFORE vercel build: the Express preset
+          # collects public/ as static files before it runs the build command, so
+          # files created only by that command never reach the CDN.
+          npm run build
           vercel build --token="$VERCEL_TOKEN"
 
       # `vercel deploy` prints the deployment URL on stdout (logs go to stderr)
@@ -232,7 +261,7 @@ jobs:
   # main: deploy to production WITHOUT switching the domain, smoke test that
   # deployment, and only then promote it. A failing smoke test never reaches users.
   deploy-production:
-    needs: perf
+    needs: [perf, frontend]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     concurrency:
@@ -277,6 +306,10 @@ jobs:
         if: steps.vercel.outputs.enabled == 'true'
         run: |
           vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
+          # Build the frontend into public/ BEFORE vercel build: the Express preset
+          # collects public/ as static files before it runs the build command, so
+          # files created only by that command never reach the CDN.
+          npm run build
           vercel build --prod --token="$VERCEL_TOKEN"
 
       - name: Deploy to production (not promoted yet)

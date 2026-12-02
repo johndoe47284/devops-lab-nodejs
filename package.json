@@ -18,7 +18,9 @@
     "test:smoke": "playwright test",
     "bench": "vitest bench --run",
     "test:perf": "node scripts/perf.js",
-    "test:stress": "node scripts/stress.js"
+    "test:stress": "node scripts/stress.js",
+    "build": "npm --prefix frontend ci && npm --prefix frontend run build",
+    "dev:frontend": "npm --prefix frontend run dev"
   },
   "dependencies": {
     "dotenv": "^17.2.3",

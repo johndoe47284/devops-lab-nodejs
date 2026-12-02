@@ -89,6 +89,37 @@ npx newman run "postman/TaskFlow API Postman Collection.json"
 
 ---
 
+## Frontend (Lab 8)
+
+A React + Vite app in `frontend/` (React Router, PropTypes, custom hooks) on top of the TaskFlow API:
+projects (list, create, delete), the task board of a project (create, change status, delete) and the dashboard.
+
+```bash
+npm run dev                 # API on http://localhost:3000
+npm run dev:frontend        # app on http://localhost:5173 (Vite proxies /api to the API)
+```
+
+| Path | Page |
+|---|---|
+| `/` | Projects: create a project, see its tasks per status, delete it (asks to confirm: its tasks go with it) |
+| `/projects/:id` | Board: three columns (To do, In progress, Done); add a task, change its status from the card, delete it |
+| `/dashboard` | Task counts by status, overdue tasks and completion rate, overall and per project |
+
+- `frontend/src/api.js` – the single `fetch` wrapper; API errors (`{ error, message }`) are shown as-is
+- `frontend/src/hooks/` – `useProjects`, `useProjectBoard`, `useDashboard`: loading, error and mutations per page
+- `frontend/src/components/` – presentational components, each with `propTypes`
+
+**Build and deploy.** `npm run build` (root) installs the frontend and builds it into `public/` (git-ignored).
+On Vercel, `public/` is served from the CDN and `/api/*` by the Express function (CI runs `npm run build` before
+`vercel build`, because Vercel's Express preset collects `public/` before running the build command); `vercel.json` routes `/` to `index.html`
+before the filesystem check (otherwise the Express function, which owns `/`, answers first) and the client
+routes (`/projects/:id`, `/dashboard`) to `index.html` so a reload does not 404. `GET /api` returns the
+greeting the React app reads (Lab 8), since `/` now serves the frontend on Vercel.
+
+Design notes for the interface live in `PRODUCT.md` and `DESIGN.md`.
+
+---
+
 ## Tests
 
 | Level | Question it answers | Where | Command | In CI |

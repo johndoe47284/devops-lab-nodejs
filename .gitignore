@@ -63,3 +63,9 @@ stress-*.log
 
 # Vercel CLI (vercel link / vercel pull)
 .vercel/
+
+# Frontend build output (npm run build -> frontend writes to public/)
+/public/
+
+# Impeccable scratch files (capture scripts, payloads, logs)
+.impeccable/tmp/
