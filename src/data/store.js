@@ -1,14 +1,32 @@
 /**
- * In-memory data store shared by the TaskFlow API routes.
- * It stands in for the PostgreSQL database described in the SDD until the
- * persistence layer is added. Every route reads and writes these arrays, so
- * tasks can check that their project exists and comments that their task exists.
+ * TaskFlow data layer on MongoDB.
  *
- * resetStore() puts the seed data back; tests call it in beforeEach so each
- * test starts from the same known state.
+ * Collections (local MongoDB, database "taskflow", see db.js):
+ *   projects  { id, name, description, createdAt }
+ *   tasks     { id, projectId, title, description, status, assignee, dueDate }
+ *   comments  { id, taskId, author, content, createdAt, updatedAt? }
+ *   counters  { _id: <collection name>, seq }   last id given in each collection
+ *
+ * The API keeps its numeric ids (1, 2, 3...) so its contract and the React
+ * frontend do not change: `id` is a field of its own with a unique index, and
+ * MongoDB's `_id` is never sent to clients (see NO_ID). New ids come from the
+ * `counters` collection with an atomic $inc, so two requests never get the
+ * same id and an id is never reused after a delete.
+ *
+ * resetStore() puts the seed data back; the integration tests call it in
+ * beforeEach so each test starts from the same known state.
  */
+import { getDb, setOnConnect } from './db.js'
 
 export const TASK_STATUSES = ['todo', 'in_progress', 'done']
+
+const COLLECTIONS = ['projects', 'tasks', 'comments']
+
+/** Find options that hide MongoDB's internal _id from API answers. */
+export const NO_ID = { projection: { _id: 0 } }
+
+/** Project names are unique ignoring case: "Marketing website" = "marketing WEBSITE". */
+export const NAME_COLLATION = { locale: 'en', strength: 2 }
 
 const seed = () => ({
   projects: [
@@ -26,20 +44,47 @@ const seed = () => ({
   ]
 })
 
-export const store = { projects: [], tasks: [], comments: [] }
-
-/** Put the seed data back (mutates the arrays so every importer sees the reset). */
-export function resetStore () {
-  const data = seed()
-  for (const key of Object.keys(store)) {
-    store[key].length = 0
-    store[key].push(...data[key])
+/** The TaskFlow collections (connects to MongoDB on the first call). */
+export async function collections () {
+  const db = await getDb()
+  return {
+    projects: db.collection('projects'),
+    tasks: db.collection('tasks'),
+    comments: db.collection('comments'),
+    counters: db.collection('counters')
   }
 }
 
-/** Next id for a collection: highest id + 1, so ids never repeat after a delete. */
-export function nextId (collection) {
-  return collection.reduce((max, item) => Math.max(max, item.id), 0) + 1
+/** Next id of a collection ('projects', 'tasks' or 'comments'), atomic. */
+export async function nextId (name) {
+  const { counters } = await collections()
+  const counter = await counters.findOneAndUpdate(
+    { _id: name },
+    { $inc: { seq: 1 } },
+    { upsert: true, returnDocument: 'after' }
+  )
+  return counter.seq
+}
+
+/**
+ * List the documents matching filter, sorted, without _id.
+ * With pagination ({ page, limit }), answers { data, pagination } and only
+ * reads one page from MongoDB (skip/limit) plus a count.
+ */
+export async function findList (collection, filter, pagination = null, sort = { id: 1 }) {
+  if (!pagination) return collection.find(filter, NO_ID).sort(sort).toArray()
+
+  const { page, limit } = pagination
+  const [data, total] = await Promise.all([
+    collection.find(filter, NO_ID).sort(sort).skip((page - 1) * limit).limit(limit).toArray(),
+    collection.countDocuments(filter)
+  ])
+  return { data, pagination: { page, limit, total, totalPages: Math.ceil(total / limit) } }
+}
+
+/** Escape a user string so it matches literally inside a MongoDB $regex. */
+export function escapeRegex (value) {
+  return String(value).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }
 
 /** Parse a route id; returns a positive integer or null when the id is invalid. */
@@ -53,4 +98,61 @@ export function isNonEmptyString (value) {
   return typeof value === 'string' && value.trim().length > 0
 }
 
-resetStore()
+/** True for MongoDB's duplicate key error (a unique index refused the write). */
+export function isDuplicateKeyError (err) {
+  return err?.code === 11000
+}
+
+async function ensureIndexes (db) {
+  await Promise.all([
+    db.collection('projects').createIndex({ id: 1 }, { unique: true }),
+    db.collection('projects').createIndex({ name: 1 }, { unique: true, collation: NAME_COLLATION }),
+    db.collection('tasks').createIndex({ id: 1 }, { unique: true }),
+    db.collection('tasks').createIndex({ projectId: 1, id: 1 }),
+    db.collection('comments').createIndex({ id: 1 }, { unique: true }),
+    db.collection('comments').createIndex({ taskId: 1, createdAt: 1 })
+  ])
+}
+
+/** Insert the seed documents and move each counter past their ids. */
+async function insertSeed (db) {
+  const data = seed()
+  for (const name of COLLECTIONS) {
+    // Copies: insertMany adds an _id to the objects it receives
+    await db.collection(name).insertMany(data[name].map(doc => ({ ...doc })))
+    const maxId = Math.max(0, ...data[name].map(doc => doc.id))
+    await db.collection('counters').updateOne({ _id: name }, { $max: { seq: maxId } }, { upsert: true })
+  }
+}
+
+/**
+ * Seed a brand new database once. The 'seed' counter document is the marker:
+ * the upsert is atomic, so when several instances start together (Vercel)
+ * only one of them inserts the seed. Deleting every project later does not
+ * bring the seed back. To start again from the seed, delete .mongo-data/.
+ */
+async function seedNewDatabase (db) {
+  const marker = await db.collection('counters').updateOne(
+    { _id: 'seed' },
+    { $setOnInsert: { seededAt: new Date().toISOString() } },
+    { upsert: true }
+  )
+  if (marker.upsertedCount === 1) await insertSeed(db)
+}
+
+setOnConnect(async db => {
+  await ensureIndexes(db)
+  await seedNewDatabase(db)
+})
+
+/**
+ * Empty the collections and put the seed data back. Test-only: it wipes the
+ * database, so it refuses to run outside Vitest.
+ */
+export async function resetStore () {
+  if (!process.env.VITEST) throw new Error('resetStore() wipes the database: it only runs in the tests')
+  const db = await getDb()
+  await Promise.all([...COLLECTIONS, 'counters'].map(name => db.collection(name).deleteMany({})))
+  await db.collection('counters').insertOne({ _id: 'seed', seededAt: new Date().toISOString() })
+  await insertSeed(db)
+}

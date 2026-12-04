@@ -18,7 +18,14 @@ It demonstrates a realistic workflow: **PLAN (Jira) → CODE (Git/VS Code) → B
 
 ```bash
 npm ci
-npm run dev          # http://localhost:3000
+npm run dev:all      # everything at once: MongoDB + API (:3000) + React app (:5173), Ctrl+C stops all
+```
+
+Or step by step:
+
+```bash
+npm run db:dev       # terminal 1: local MongoDB on 127.0.0.1:27017
+npm run dev          # terminal 2: http://localhost:3000
 npm test -- --coverage
 ```
 
@@ -39,14 +46,41 @@ Routes are **auto-mounted** from `src/routes/auto/*.route.js` so each student ca
 ### TaskFlow REST API (labs 5 and 6)
 
 Routers in `src/routes/*.route.js`, registered in `src/app.js` under their `/api` prefix.
-Data is kept in memory (`src/data/store.js`) until the database layer is added.
+Data is stored in **MongoDB** (`src/data/db.js` for the connection, `src/data/store.js` for the collections).
+
+### MongoDB
+
+Everything runs locally, with **no configuration**: the API always connects to `mongodb://127.0.0.1:27017`,
+database `taskflow` (constants in `src/data/db.js`). `src/index.js` connects **before** listening, so if MongoDB is
+not running the server stops at once and says how to start it. Two ways to run MongoDB on that address:
+
+- `npm run db:dev` (or `npm run dev:all`): a real `mongod` downloaded by `mongodb-memory-server`, no Docker needed;
+  data kept in `.mongo-data/` (delete the folder to start again from the seed)
+- `docker compose up -d`: the `mongo:8` image of `docker-compose.yml`
+
+**How the data is stored**
+
+- Collections `projects`, `tasks`, `comments`, plus `counters` (last id given in each collection).
+- The API keeps its **numeric ids** (`/api/tasks/3`), so its contract and the React frontend did not change:
+  `id` is a field with a unique index, new ids come from an atomic `$inc` on `counters` (two requests never get the
+  same id, a deleted id is never reused), and MongoDB's `_id` is never sent to clients.
+- Unique index on the project name, case-insensitive (collation): a duplicate name is a 409, even when two requests
+  arrive at the same time.
+- A brand new database receives the seed data (2 projects, 4 tasks, 1 comment) once; deleting everything later does
+  not bring it back.
+- Filters (`status`, `assignee`, `q`) and pagination (`page`, `limit`) are MongoDB queries (`$regex` on escaped user
+  input, `skip`/`limit` + `countDocuments`).
+- Deleting a project deletes its tasks' comments, then its tasks, then the project (children first, so nothing is left
+  orphaned if a step fails). MongoDB transactions would need a replica set; they are not used.
+- Async routes are wrapped in `asyncHandler` (`src/utils/asyncHandler.js`): if MongoDB fails, the global error
+  handler answers a JSON 500 instead of leaving the request hanging (Express 4 does not catch rejected promises).
 
 | Jira | Method & path | Description |
 |---|---|---|
 | DEVOPS-11 | `GET /api/projects` | List projects |
 | DEVOPS-11 | `GET /api/projects/:id` | One project (404 if unknown) |
 | DEVOPS-11 | `POST /api/projects` | Create `{ name, description? }` → 201, 409 if the name is taken |
-| DEVOPS-12 | `GET /api/projects/:projectId/tasks?status=&assignee=&q=` | List, filter and search the tasks of a project |
+| DEVOPS-12 | `GET /api/projects/:projectId/tasks?status=&assignee=&q=&page=&limit=` | List, filter, search and paginate the tasks of a project |
 | DEVOPS-12 | `POST /api/projects/:projectId/tasks` | Create `{ title, description?, status?, assignee?, dueDate? }` |
 | DEVOPS-13 | `GET /api/tasks/:id` | One task |
 | DEVOPS-13 | `PATCH /api/tasks/:id` | Update title, description, status (`todo`, `in_progress`, `done`), assignee, dueDate |
@@ -56,7 +90,7 @@ Data is kept in memory (`src/data/store.js`) until the database layer is added.
 | DEVOPS-15 | `GET /api/dashboard?projectId=` | Task counts by status, overdue tasks, completion rate |
 | DEVOPS-18 | `PUT /api/projects/:id` | Replace `{ name, description? }` → 200, 409 if the name is taken |
 | DEVOPS-18 | `DELETE /api/projects/:id` | Delete a project, its tasks and their comments → 204 |
-| DEVOPS-19 | `GET /api/tasks` | List the tasks of every project |
+| DEVOPS-19 | `GET /api/tasks?page=&limit=` | List the tasks of every project |
 | DEVOPS-19 | `PUT /api/tasks/:id` | Replace `{ title, description?, status?, assignee?, dueDate? }` (omitted fields get their default) |
 | DEVOPS-20 | `GET /api/tasks/:taskId/comments/:id` | One comment of the task |
 | DEVOPS-20 | `PUT /api/tasks/:taskId/comments/:id` | Replace `{ author, content }`, sets `updatedAt` |
@@ -71,6 +105,9 @@ Data is kept in memory (`src/data/store.js`) until the database layer is added.
 | Comment | `GET /api/tasks/:taskId/comments` | `GET /api/tasks/:taskId/comments/:id` | `POST /api/tasks/:taskId/comments` | `PUT /api/tasks/:taskId/comments/:id` | `DELETE /api/tasks/:taskId/comments/:id` |
 
 Errors always use the shape `{ "error": true, "message": "..." }` with 400 (invalid input), 404 (unknown id) or 409 (conflict).
+
+Without `page` and `limit`, list routes answer a plain array. With one of them, they answer
+`{ data, pagination: { page, limit, total, totalPages } }` (`limit` defaults to 20, at most 100).
 
 ### Postman
 
@@ -95,6 +132,7 @@ A React + Vite app in `frontend/` (React Router, PropTypes, custom hooks) on top
 projects (list, create, delete), the task board of a project (create, change status, delete) and the dashboard.
 
 ```bash
+npm run db:dev              # MongoDB (see "MongoDB")
 npm run dev                 # API on http://localhost:3000
 npm run dev:frontend        # app on http://localhost:5173 (Vite proxies /api to the API)
 ```
@@ -127,29 +165,37 @@ Design notes for the interface live in `PRODUCT.md` and `DESIGN.md`.
 | Unit | Is this function correct? | `test/unit/*.test.js` | `npm run test:unit` | every push / PR |
 | Integration | Does each route answer the right status and body? | `test/*.test.js` (Supertest) | `npm run test:integration` | every push / PR |
 | Benchmark | How fast is this function, and is the alternative faster? | `test/bench/*.bench.js` (`vitest bench`) | `npm run bench` | every push / PR, informative |
-| Smoke | Is the started app alive and wired up? | `test/smoke/*.spec.js` (Playwright) | `npm run test:smoke` | every push / PR, and after each deploy |
+| Smoke | Is the started app alive and wired up? | `test/smoke/*.spec.js` (Playwright) | `npm run test:smoke` | every push / PR |
 | Performance | Under a normal load, do we meet our latency / throughput objectives? | `scripts/perf.js` (autocannon) | `npm run test:perf` | every push / PR, blocking |
 | Stress | Where does it break, and does it recover? | `scripts/stress.js` (autocannon) | `npm run test:stress` | `stress.yml`: by hand or nightly |
 
-**Benchmarks** measure the hot functions (dashboard stats, `nextId`, task search) on 100 and 10 000 tasks.
+**Integration tests and MongoDB**: they run against a real MongoDB with no setup. `test/setup/mongo.global.js` starts a
+throwaway server with `mongodb-memory-server` (the `mongod` binary is downloaded once, ~100 MB, into
+`~/.cache/mongodb-binaries`, cached in CI); each Vitest worker gets its own database, and `resetStore()` puts the seed
+back before each test. The tests point the API at that server with `configureDb()`, and `resetStore()` refuses to run
+outside Vitest, so they never touch your local `taskflow` database. Unit tests do not touch MongoDB.
+
+**Benchmarks** measure the hot functions (dashboard stats, task search) on 100 and 10 000 tasks.
 Compare two versions on the same machine: `npm run bench -- --outputJson base.json`, change the code, then
 `npm run bench -- --compare base.json`. On 10 000 tasks, grouping tasks by project in one pass is ~1.5x faster
-than the dashboard's current filter-per-project approach.
+than one filter per project, so the dashboard now groups in one pass.
 
 **Performance test**: 20 connections for 20 s on GET routes (projects, filtered tasks, comments, dashboard).
 It fails when p99 latency > `PERF_P99_MS` (150 ms) or throughput < `PERF_MIN_RPS` (500 req/s), or on any error.
 The script starts the server in a separate process (so the load generator does not slow the server it measures);
-set `BASE_URL` to load a server you started yourself. Only GET routes: POSTs would make the in-memory store grow
-during the run. Do not point it at Vercel: every request is a billed function invocation.
+set `BASE_URL` to load a server you started yourself. The server uses the local MongoDB (start it first; in CI: a
+`mongo:8` service container on port 27017). Only GET routes: POSTs would make the database grow during the run. Do not point it at Vercel: every
+request is a billed function invocation.
 
 **Stress test**: the load goes up in stages (10 → 1000 connections) until a stage breaks (error rate > 1 % or
 p99 > 1 s), then `/health` must answer again. It fails only if the server crashes or does not recover.
-`STRESS_MODE=write` creates tasks instead of reading: on a laptop the store reached ~100 000 tasks in 20 s and the
-max latency ~5 s, which shows the limits of the in-memory store (unbounded memory, `nextId()` scans the whole array).
+`STRESS_MODE=write` creates tasks instead of reading, so it measures MongoDB writes (one `$inc` on `counters` and
+one insert per task). Use a throwaway database.
 
 **Smoke tests** use Playwright's HTTP `request` fixture (no browser). Without `BASE_URL`, Playwright starts
 `npm start` itself; with `BASE_URL=https://…` it checks an app that is already running (Vercel preview or production).
 They are read-only so they are safe against production. Use `PORT=3105 npm run test:smoke` if port 3000 is taken.
+Locally, MongoDB must be running (`npm run db:dev`); in CI a `mongo:8` service container is started next to the job.
 
 `npm test` runs unit and integration together (two Vitest *projects* declared in `vitest.config.js`).
 Request validation lives in `src/utils/validation.js` so every rule is unit tested without HTTP.
@@ -179,7 +225,6 @@ If you install **GitHub for Jira**, issues will link automatically when the key 
 3. `smoke` – Playwright starts the real server and runs the smoke tests; HTML report uploaded as an artifact
 4. `bench` – benchmarks, results uploaded as `bench-results.json` (never fails the build: shared runners are noisy)
 5. `perf` – after `smoke`: load test with autocannon, fails when an objective is missed
-6. `deploy-preview` (PRs) / `deploy-production` (`main`) – Vercel, see **Deploy** below
 
 `.github/workflows/stress.yml` runs the stress test (read and write) by hand from the Actions tab, with custom
 stages, and every weekday night on `main`. The breaking point is written in the job summary.
@@ -194,44 +239,11 @@ A newer push on the same branch cancels the run still in progress (`concurrency`
 
 ---
 
-## Deploy (Vercel)
+## Deploy
 
-The app is deployed by GitHub Actions with the Vercel CLI, only after lint, tests, smoke and perf have passed.
-`vercel.json` turns off Vercel's own Git deployments so that a commit is never deployed twice or untested.
-Vercel runs `src/app.js` (it exports the Express app) as a single Vercel Function, no `app.listen` needed.
-
-| Event | What happens |
-|---|---|
-| PR from this repo | preview deployment → Playwright smoke tests on the preview URL (shown on the PR as the `preview` environment) |
-| push on `main` | production deployment **without** switching the domain → smoke tests on it → `vercel promote` to the production domain |
-
-A production deployment that fails the smoke tests is never promoted, so users keep the previous version.
-
-### One-time setup
-
-1. `vercel login`, then `vercel link` at the repo root (creates the project and `.vercel/project.json`, git-ignored).
-2. In `.vercel/project.json`, copy `orgId` and `projectId`.
-3. Create a token: Vercel > Account Settings > Tokens.
-4. Vercel project > Settings > Deployment Protection > **Protection Bypass for Automation**: generate a secret.
-   Previews are protected by Vercel Authentication; the smoke tests send it in the `x-vercel-protection-bypass` header.
-5. GitHub > Settings > Secrets and variables > Actions, add:
-   `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_AUTOMATION_BYPASS_SECRET`.
-
-Until these secrets exist the deploy jobs are skipped with a warning (the pipeline stays green).
-
-Run the smoke tests against any deployment by hand:
-
-```bash
-BASE_URL=https://<deployment>.vercel.app VERCEL_AUTOMATION_BYPASS_SECRET=<secret> npm run test:smoke
-```
-
-> **In-memory data on Vercel.** `src/data/store.js` lives in the memory of one function instance. Vercel can run
-> several instances and recycle them at any time, so data created with POST/PUT/DELETE may disappear or differ
-> between two requests. Reads of the seed data are reliable (that is all the smoke tests use). Persistent data
-> needs the database layer (PostgreSQL in the SDD).
->
-> Do not run `test:perf` or `test:stress` against Vercel: every request is a billed function invocation and
-> Vercel may rate-limit the traffic as an attack.
+There is no automatic deployment: the app runs locally, with its local MongoDB (`npm run dev:all`).
+The Vercel deployment jobs were removed from CI because a Vercel function cannot reach a MongoDB on
+`127.0.0.1:27017`. `vercel.json` is kept (it still turns off Vercel's own Git deployments).
 
 ---
 
@@ -240,18 +252,22 @@ BASE_URL=https://<deployment>.vercel.app VERCEL_AUTOMATION_BYPASS_SECRET=<secret
 ```
 src/
   app.js          # Express app (auto-mount + global error handler)
-  index.js        # server entry (not used by tests)
+  index.js        # server entry (not used by tests): connects to the local MongoDB, listens
   routes/auto/    # students add *.route.js files here
   routes/*.route.js # TaskFlow /api routers (lab 5)
-  data/store.js   # in-memory data shared by the /api routes
-  utils/          # small testable helpers
+  data/db.js      # MongoDB connection (local server, cached client)
+  data/store.js   # collections, ids, indexes, seed data
+  utils/          # small testable helpers (validation, stats, pagination, asyncHandler...)
 postman/          # Postman collection (lab 5)
 test/
   *.test.js       # integration (HTTP) tests
   unit/*.test.js  # pure unit tests (validation, stats, store...)
   smoke/*.spec.js # Playwright smoke tests (playwright.config.js)
   bench/*.bench.js # benchmarks (vitest bench)
+  setup/          # throwaway MongoDB for the integration tests
+  helpers/db.js   # read the database from a test
 scripts/
+  dev-db.js       # local MongoDB for development (npm run db:dev)
   perf.js         # performance (load) test, autocannon
   stress.js       # stress test, autocannon
   lib/target.js   # starts the server in a child process for the load scripts
@@ -261,6 +277,8 @@ scripts/
 
 ## Useful scripts
 
+- `npm run dev:all` – MongoDB + API + frontend in one terminal
+- `npm run db:dev` – local MongoDB on port 27017 (data in `.mongo-data/`)
 - `npm run dev` – start dev server with nodemon
 - `npm test` – run all tests (Vitest)
 - `npm run test:unit` / `npm run test:integration` – one level only

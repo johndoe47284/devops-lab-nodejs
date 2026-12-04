@@ -4,7 +4,7 @@
  * Read-only on purpose: the same suite runs against production after each
  * deploy, and a smoke test must never create or delete real data.
  * Each check covers one layer: the process answers, package.json is bundled,
- * auto-mounted routes are loaded, /api routers and the store work, the
+ * auto-mounted routes are loaded, /api routers and MongoDB work, the
  * dashboard computes, and errors come back as JSON.
  */
 import { readFileSync } from 'node:fs'

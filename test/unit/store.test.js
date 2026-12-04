@@ -1,18 +1,9 @@
 /**
- * Unit tests for the in-memory store helpers.
+ * Unit tests for the store helpers that do not need MongoDB.
+ * nextId and resetStore use the database: see test/store.test.js.
  */
 import { describe, it, expect } from 'vitest'
-import { store, resetStore, nextId, parseId, isNonEmptyString } from '../../src/data/store.js'
-
-describe('nextId', () => {
-  it('returns 1 for an empty collection', () => {
-    expect(nextId([])).toBe(1)
-  })
-
-  it('returns the highest id + 1 even with gaps', () => {
-    expect(nextId([{ id: 1 }, { id: 7 }, { id: 3 }])).toBe(8)
-  })
-})
+import { parseId, isNonEmptyString, escapeRegex, isDuplicateKeyError } from '../../src/data/store.js'
 
 describe('parseId', () => {
   it('accepts positive integers given as strings', () => {
@@ -34,11 +25,22 @@ describe('isNonEmptyString', () => {
   })
 })
 
-describe('resetStore', () => {
-  it('restores the seed data after changes', () => {
-    store.projects.length = 0
-    resetStore()
-    expect(store.projects.length).toBeGreaterThan(0)
-    expect(store.tasks.length).toBeGreaterThan(0)
+describe('escapeRegex', () => {
+  it('makes regex characters match literally', () => {
+    const pattern = new RegExp(escapeRegex('a.b*(c)'))
+    expect(pattern.test('a.b*(c)')).toBe(true)
+    expect(pattern.test('axbbbc')).toBe(false)
+  })
+
+  it('leaves plain text unchanged', () => {
+    expect(escapeRegex('login')).toBe('login')
+  })
+})
+
+describe('isDuplicateKeyError', () => {
+  it('recognises MongoDB error code 11000 only', () => {
+    expect(isDuplicateKeyError({ code: 11000 })).toBe(true)
+    expect(isDuplicateKeyError({ code: 121 })).toBe(false)
+    expect(isDuplicateKeyError(undefined)).toBe(false)
   })
 })

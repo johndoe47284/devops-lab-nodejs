@@ -1,3 +1,7 @@
+/**
+ * ?page= and ?limit= query parameters of the list routes.
+ * The page itself is read from MongoDB by findList() in src/data/store.js.
+ */
 export const DEFAULT_PAGE_SIZE = 20
 export const MAX_PAGE_SIZE = 100
 
@@ -30,19 +34,4 @@ export function parsePagination (query) {
   }
 
   return { page: pageResult.value, limit: limitResult.value }
-}
-
-export function paginateItems (items, { page, limit }) {
-  const total = items.length
-  const start = (page - 1) * limit
-
-  return {
-    data: items.slice(start, start + limit),
-    pagination: {
-      page,
-      limit,
-      total,
-      totalPages: Math.ceil(total / limit)
-    }
-  }
 }

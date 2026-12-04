@@ -4,7 +4,8 @@
 import request from 'supertest'
 import { describe, it, expect, beforeEach } from 'vitest'
 import app from '../src/app.js'
-import { resetStore, store } from '../src/data/store.js'
+import { resetStore } from '../src/data/store.js'
+import { readAll, readOne } from './helpers/db.js'
 
 beforeEach(() => resetStore())
 
@@ -13,7 +14,7 @@ describe('GET /api/tasks', () => {
     const res = await request(app).get('/api/tasks')
     expect(res.status).toBe(200)
     expect(Array.isArray(res.body)).toBe(true)
-    expect(res.body).toHaveLength(store.tasks.length)
+    expect(res.body).toHaveLength((await readAll('tasks')).length)
     expect(new Set(res.body.map(t => t.projectId)).size).toBeGreaterThan(1)
   })
 
@@ -63,10 +64,10 @@ describe('PUT /api/tasks/:id', () => {
   })
 
   it('returns 400 when title is missing and leaves the task unchanged', async () => {
-    const before = { ...store.tasks.find(t => t.id === 1) }
+    const before = await readOne('tasks', 1)
     const res = await request(app).put('/api/tasks/1').send({ status: 'done' })
     expect(res.status).toBe(400)
-    expect(store.tasks.find(t => t.id === 1)).toEqual(before)
+    expect(await readOne('tasks', 1)).toEqual(before)
   })
 
   it('returns 400 for an invalid status or date', async () => {

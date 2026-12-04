@@ -4,11 +4,12 @@
   "type": "module",
   "private": true,
   "engines": {
-    "node": ">=18"
+    "node": ">=20.19"
   },
   "scripts": {
     "start": "node src/index.js",
     "dev": "nodemon src/index.js",
+    "db:dev": "node scripts/dev-db.js",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
@@ -20,7 +21,8 @@
     "test:perf": "node scripts/perf.js",
     "test:stress": "node scripts/stress.js",
     "build": "npm --prefix frontend ci && npm --prefix frontend run build",
-    "dev:frontend": "npm --prefix frontend run dev"
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:all": "node scripts/dev-all.js"
   },
   "dependencies": {
     "dotenv": "^17.2.3",
@@ -39,6 +41,7 @@
     "eslint-plugin-promise": "^6.6.0",
     "eslint-plugin-react": "^7.37.5",
     "globals": "^16.5.0",
+    "mongodb-memory-server": "^11.4.0",
     "nodemon": "^3.1.11",
     "supertest": "^7.0.0",
     "vitest": "^4.0.13"

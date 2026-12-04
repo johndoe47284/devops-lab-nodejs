@@ -8,7 +8,7 @@ on:
   workflow_dispatch: {}
 
 # On a PR, a new push cancels the run that is still going. On main, runs are
-# queued instead: every merge must reach production, in order.
+# queued instead: every merge on main is checked, in order.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -59,6 +59,14 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The integration tests start a throwaway MongoDB (mongodb-memory-server):
+      # keep its mongod binary between runs instead of downloading it every time
+      - name: Cache the MongoDB binary
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/mongodb-binaries
+          key: mongodb-binaries-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
       # Unit first: a few hundred ms, the fastest feedback when logic breaks
       - name: Unit tests
         run: npm run test:unit
@@ -105,6 +113,12 @@ jobs:
   smoke:
     needs: test
     runs-on: ubuntu-latest
+    # A real MongoDB on 127.0.0.1:27017, where the started app (src/index.js) looks for it
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -166,6 +180,12 @@ jobs:
   perf:
     needs: smoke
     runs-on: ubuntu-latest
+    # A real MongoDB on 127.0.0.1:27017, where the started app (src/index.js) looks for it
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
     steps:
       - name: Checkout repository
         uses: actions/checkout@v5
@@ -183,163 +203,3 @@ jobs:
       # loads it with autocannon, then stops it
       - name: Performance test (autocannon)
         run: npm run test:perf
-
-  # ---------------------------------------------------------------- CD (Vercel)
-  # Deployments go through GitHub Actions (vercel.json disables Vercel's own Git
-  # deployments), so nothing is deployed unless lint, tests, smoke and perf pass.
-  # Required repository secrets: VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID,
-  # VERCEL_AUTOMATION_BYPASS_SECRET (see README "Deploy"). Without them the
-  # deploy steps are skipped with a warning instead of failing the pipeline.
-
-  # Every PR from this repository gets its own preview URL, smoke tested
-  deploy-preview:
-    needs: [perf, frontend]
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-latest
-    environment:
-      name: preview
-      url: ${{ steps.deploy.outputs.url }}
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-    steps:
-      - name: Check Vercel secrets
-        id: vercel
-        run: |
-          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::warning title=Vercel not configured::Add the VERCEL_* repository secrets to deploy (README > Deploy)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout repository
-        if: steps.vercel.outputs.enabled == 'true'
-        uses: actions/checkout@v5
-
-      - name: Setup Node
-        if: steps.vercel.outputs.enabled == 'true'
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies and Vercel CLI
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          npm ci
-          npm install --global vercel@50.6.1
-
-      - name: Build for Vercel (preview)
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
-          # Build the frontend into public/ BEFORE vercel build: the Express preset
-          # collects public/ as static files before it runs the build command, so
-          # files created only by that command never reach the CDN.
-          npm run build
-          vercel build --token="$VERCEL_TOKEN"
-
-      # `vercel deploy` prints the deployment URL on stdout (logs go to stderr)
-      - name: Deploy preview
-        id: deploy
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          url=$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")
-          case "$url" in https://*) ;; *) echo "Unexpected deploy output: $url"; exit 1 ;; esac
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-          echo "Preview: $url" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Smoke tests against the preview (Playwright)
-        if: steps.vercel.outputs.enabled == 'true'
-        env:
-          BASE_URL: ${{ steps.deploy.outputs.url }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: npm run test:smoke
-
-  # main: deploy to production WITHOUT switching the domain, smoke test that
-  # deployment, and only then promote it. A failing smoke test never reaches users.
-  deploy-production:
-    needs: [perf, frontend]
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    concurrency:
-      group: vercel-production
-      cancel-in-progress: false
-    environment:
-      name: production
-      url: ${{ steps.deploy.outputs.url }}
-    env:
-      VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
-      VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
-      VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
-    steps:
-      - name: Check Vercel secrets
-        id: vercel
-        run: |
-          if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "::warning title=Vercel not configured::Add the VERCEL_* repository secrets to deploy (README > Deploy)."
-            echo "enabled=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "enabled=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - name: Checkout repository
-        if: steps.vercel.outputs.enabled == 'true'
-        uses: actions/checkout@v5
-
-      - name: Setup Node
-        if: steps.vercel.outputs.enabled == 'true'
-        uses: actions/setup-node@v5
-        with:
-          node-version: 22
-          cache: npm
-
-      - name: Install dependencies and Vercel CLI
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          npm ci
-          npm install --global vercel@50.6.1
-
-      - name: Build for Vercel (production)
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-          # Build the frontend into public/ BEFORE vercel build: the Express preset
-          # collects public/ as static files before it runs the build command, so
-          # files created only by that command never reach the CDN.
-          npm run build
-          vercel build --prod --token="$VERCEL_TOKEN"
-
-      - name: Deploy to production (not promoted yet)
-        id: deploy
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          url=$(vercel deploy --prebuilt --prod --skip-domain --token="$VERCEL_TOKEN")
-          case "$url" in https://*) ;; *) echo "Unexpected deploy output: $url"; exit 1 ;; esac
-          echo "url=$url" >> "$GITHUB_OUTPUT"
-
-      - name: Smoke tests against the new deployment (Playwright)
-        if: steps.vercel.outputs.enabled == 'true'
-        env:
-          BASE_URL: ${{ steps.deploy.outputs.url }}
-          VERCEL_AUTOMATION_BYPASS_SECRET: ${{ secrets.VERCEL_AUTOMATION_BYPASS_SECRET }}
-        run: npm run test:smoke
-
-      # `vercel promote` does not read VERCEL_ORG_ID (unlike pull/build/deploy):
-      # without --scope it looks the deployment up in the token's default scope
-      # and fails with "Deployment belongs to a different team".
-      - name: Promote to the production domain
-        if: steps.vercel.outputs.enabled == 'true'
-        run: |
-          vercel promote "${{ steps.deploy.outputs.url }}" --scope="$VERCEL_ORG_ID" --yes --token="$VERCEL_TOKEN"
-          echo "Promoted to production: ${{ steps.deploy.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
-
-      - name: Upload Playwright report
-        if: always() && steps.vercel.outputs.enabled == 'true'
-        uses: actions/upload-artifact@v5
-        with:
-          name: playwright-production-smoke-report
-          path: playwright-report
-          if-no-files-found: ignore

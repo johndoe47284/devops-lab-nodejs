@@ -28,6 +28,12 @@ jobs:
       fail-fast: false
       matrix:
         mode: [read, write]
+    # A real MongoDB on 127.0.0.1:27017, where the started app (src/index.js) looks for it
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
     env:
       STRESS_MODE: ${{ matrix.mode }}
       STRESS_STAGES: ${{ inputs.stages || '10,50,100,250,500,1000' }}

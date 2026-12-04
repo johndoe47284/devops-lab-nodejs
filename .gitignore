@@ -69,3 +69,6 @@ stress-*.log
 
 # Impeccable scratch files (capture scripts, payloads, logs)
 .impeccable/tmp/
+
+# Local MongoDB data (npm run db:dev)
+.mongo-data/
