@@ -11,7 +11,7 @@
  */
 import { bench, describe } from 'vitest'
 import { computeTaskStats } from '../../src/utils/stats.js'
-import { nextId, TASK_STATUSES } from '../../src/data/store.js'
+import { TASK_STATUSES } from '../../src/data/store.js'
 
 const now = new Date('2026-11-10T12:00:00Z')
 
@@ -38,13 +38,13 @@ for (const size of SIZES) {
   const projects = Array.from({ length: size.projects }, (_, i) => ({ id: i + 1 }))
 
   describe(`dashboard per-project stats: ${size.tasks} tasks / ${size.projects} projects`, () => {
-    // What GET /api/dashboard does today: one full scan of the tasks per project
-    bench('current: filter all tasks for each project', () => {
+    // What GET /api/dashboard did before MongoDB: one full scan of the tasks per project
+    bench('previous: filter all tasks for each project', () => {
       projects.map(p => computeTaskStats(tasks.filter(t => t.projectId === p.id), now))
     })
 
-    // Alternative: group the tasks by project in a single pass first
-    bench('alternative: group by project in one pass', () => {
+    // What it does now: group the tasks by project in a single pass first
+    bench('current: group by project in one pass', () => {
       const byProject = new Map()
       for (const t of tasks) {
         if (!byProject.has(t.projectId)) byProject.set(t.projectId, [])
@@ -55,11 +55,6 @@ for (const size of SIZES) {
   })
 
   describe(`store helpers: ${size.tasks} tasks`, () => {
-    // Called on every POST: scans the whole collection to find the max id
-    bench('nextId', () => {
-      nextId(tasks)
-    })
-
     bench('computeTaskStats (all tasks)', () => {
       computeTaskStats(tasks, now)
     })

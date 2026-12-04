@@ -28,7 +28,15 @@ jobs:
       fail-fast: false
       matrix:
         mode: [read, write]
+    # A real MongoDB next to the runner: the started app (src/index.js) connects to it
+    services:
+      mongodb:
+        image: mongo:8
+        ports:
+          - 27017:27017
     env:
+      MONGODB_URI: mongodb://127.0.0.1:27017
+      MONGODB_DB: taskflow_stress
       STRESS_MODE: ${{ matrix.mode }}
       STRESS_STAGES: ${{ inputs.stages || '10,50,100,250,500,1000' }}
       STRESS_STAGE_SECONDS: ${{ inputs.stage_seconds || '10' }}

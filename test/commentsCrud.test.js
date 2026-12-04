@@ -4,7 +4,8 @@
 import request from 'supertest'
 import { describe, it, expect, beforeEach } from 'vitest'
 import app from '../src/app.js'
-import { resetStore, store } from '../src/data/store.js'
+import { resetStore } from '../src/data/store.js'
+import { readAll } from './helpers/db.js'
 
 beforeEach(() => resetStore())
 
@@ -55,7 +56,7 @@ describe('DELETE /api/tasks/:taskId/comments/:id', () => {
   it('deletes the comment and answers 204', async () => {
     const res = await request(app).delete('/api/tasks/2/comments/1')
     expect(res.status).toBe(204)
-    expect(store.comments).toHaveLength(0)
+    expect(await readAll('comments')).toHaveLength(0)
     expect((await request(app).get('/api/tasks/2/comments/1')).status).toBe(404)
   })
 

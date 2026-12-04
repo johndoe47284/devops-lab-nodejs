@@ -4,7 +4,8 @@
 import request from 'supertest'
 import { describe, it, expect, beforeEach } from 'vitest'
 import app from '../src/app.js'
-import { resetStore, store } from '../src/data/store.js'
+import { resetStore } from '../src/data/store.js'
+import { readAll, readOne } from './helpers/db.js'
 
 beforeEach(() => resetStore())
 
@@ -66,11 +67,11 @@ describe('PATCH /api/tasks/:id', () => {
     [{ assignee: '' }],
     [{ dueDate: 'tomorrow-ish' }]
   ])('returns 400 for invalid value %o and leaves the task unchanged', async body => {
-    const before = { ...store.tasks.find(t => t.id === 2) }
+    const before = await readOne('tasks', 2)
     const res = await request(app).patch('/api/tasks/2').send(body)
     expect(res.status).toBe(400)
     expect(res.body.error).toBe(true)
-    expect(store.tasks.find(t => t.id === 2)).toEqual(before)
+    expect(await readOne('tasks', 2)).toEqual(before)
   })
 
   it('returns 404 for an unknown task', async () => {
@@ -80,11 +81,11 @@ describe('PATCH /api/tasks/:id', () => {
 
 describe('DELETE /api/tasks/:id', () => {
   it('deletes the task and its comments', async () => {
-    expect(store.comments.some(c => c.taskId === 2)).toBe(true)
+    expect((await readAll('comments')).some(c => c.taskId === 2)).toBe(true)
     const res = await request(app).delete('/api/tasks/2')
     expect(res.status).toBe(204)
     expect((await request(app).get('/api/tasks/2')).status).toBe(404)
-    expect(store.comments.some(c => c.taskId === 2)).toBe(false)
+    expect((await readAll('comments')).some(c => c.taskId === 2)).toBe(false)
   })
 
   it('returns 404 when the task does not exist', async () => {

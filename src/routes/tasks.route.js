@@ -1,8 +1,8 @@
 /**
  * Single task API (DEVOPS-13, SRS BR-03 "Task planning & Kanban board").
- * Mounted on /api/tasks in src/app.js.
+ * Mounted on /api/tasks in src/app.js. Data: MongoDB collection `tasks`.
  *
- *   GET    /api/tasks       all tasks, every project (DEVOPS-19)
+ *   GET    /api/tasks       all tasks, every project (DEVOPS-19), ?page=&limit= optional
  *   GET    /api/tasks/:id   one task
  *   PUT    /api/tasks/:id   replace a task { title, description?, status?, assignee?, dueDate? } (DEVOPS-19)
  *   PATCH  /api/tasks/:id   update title, description, status, assignee, dueDate
@@ -10,22 +10,24 @@
  *   DELETE /api/tasks/:id   delete the task and its comments (204)
  */
 import express from 'express'
-import { store, parseId } from '../data/store.js'
+import { collections, findList, parseId, NO_ID } from '../data/store.js'
 import { validateTaskField } from '../utils/validation.js'
-import { paginateItems, parsePagination } from '../utils/pagination.js'
+import { parsePagination } from '../utils/pagination.js'
+import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = express.Router()
 
 const EDITABLE_FIELDS = ['title', 'description', 'status', 'assignee', 'dueDate']
 
 /** Resolve the task from :id, or send the 400/404 answer and return null. */
-function findTask (req, res) {
+async function findTask (req, res) {
   const id = parseId(req.params.id)
   if (!id) {
     res.status(400).json({ error: true, message: 'Invalid task id' })
     return null
   }
-  const task = store.tasks.find(t => t.id === id)
+  const { tasks } = await collections()
+  const task = await tasks.findOne({ id }, NO_ID)
   if (!task) {
     res.status(404).json({ error: true, message: 'Task not found' })
     return null
@@ -33,23 +35,30 @@ function findTask (req, res) {
   return task
 }
 
-router.get('/', (req, res) => {
+/** Write the changes and answer the updated task (404 if it was deleted in the meantime). */
+async function saveTask (res, id, changes) {
+  const { tasks } = await collections()
+  const updated = await tasks.findOneAndUpdate({ id }, { $set: changes }, { returnDocument: 'after', ...NO_ID })
+  if (!updated) return res.status(404).json({ error: true, message: 'Task not found' })
+  res.status(200).json(updated)
+}
+
+router.get('/', asyncHandler(async (req, res) => {
   const pagination = parsePagination(req.query)
   if (pagination?.error) {
     return res.status(400).json({ error: true, message: pagination.error })
   }
-  if (!pagination) return res.status(200).json(store.tasks)
+  const { tasks } = await collections()
+  res.status(200).json(await findList(tasks, {}, pagination))
+}))
 
-  res.status(200).json(paginateItems(store.tasks, pagination))
-})
-
-router.get('/:id', (req, res) => {
-  const task = findTask(req, res)
+router.get('/:id', asyncHandler(async (req, res) => {
+  const task = await findTask(req, res)
   if (task) res.status(200).json(task)
-})
+}))
 
-router.patch('/:id', (req, res) => {
-  const task = findTask(req, res)
+router.patch('/:id', asyncHandler(async (req, res) => {
+  const task = await findTask(req, res)
   if (!task) return
 
   const body = req.body ?? {}
@@ -63,15 +72,17 @@ router.patch('/:id', (req, res) => {
     if (message) return res.status(400).json({ error: true, message })
   }
 
+  // $set only the fields sent: the others keep their value
+  const changes = {}
   for (const field of fields) {
-    task[field] = typeof body[field] === 'string' && field !== 'description' ? body[field].trim() : body[field]
+    changes[field] = typeof body[field] === 'string' && field !== 'description' ? body[field].trim() : body[field]
   }
-  res.status(200).json(task)
-})
+  await saveTask(res, task.id, changes)
+}))
 
 // PUT replaces every editable field: missing ones go back to their default value
-router.put('/:id', (req, res) => {
-  const task = findTask(req, res)
+router.put('/:id', asyncHandler(async (req, res) => {
+  const task = await findTask(req, res)
   if (!task) return
 
   const body = req.body ?? {}
@@ -87,24 +98,24 @@ router.put('/:id', (req, res) => {
     if (message) return res.status(400).json({ error: true, message })
   }
 
-  task.title = next.title.trim()
-  task.description = next.description
-  task.status = next.status
-  task.assignee = typeof next.assignee === 'string' ? next.assignee.trim() : null
-  task.dueDate = next.dueDate
-  res.status(200).json(task)
-})
+  await saveTask(res, task.id, {
+    title: next.title.trim(),
+    description: next.description,
+    status: next.status,
+    assignee: typeof next.assignee === 'string' ? next.assignee.trim() : null,
+    dueDate: next.dueDate
+  })
+}))
 
-router.delete('/:id', (req, res) => {
-  const task = findTask(req, res)
+router.delete('/:id', asyncHandler(async (req, res) => {
+  const task = await findTask(req, res)
   if (!task) return
 
-  store.tasks.splice(store.tasks.indexOf(task), 1)
-  // A deleted task takes its comments with it
-  for (let i = store.comments.length - 1; i >= 0; i--) {
-    if (store.comments[i].taskId === task.id) store.comments.splice(i, 1)
-  }
+  // A deleted task takes its comments with it (comments first: none is left orphaned)
+  const { tasks, comments } = await collections()
+  await comments.deleteMany({ taskId: task.id })
+  await tasks.deleteOne({ id: task.id })
   res.status(204).end()
-})
+}))
 
 export default router

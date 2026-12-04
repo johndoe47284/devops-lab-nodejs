@@ -20,7 +20,7 @@ TaskFlow is a small team task manager: projects contain tasks that move through 
 
 ## Operating Context
 
-Shown live during an evaluation, on a laptop or projector, at the production Vercel URL or locally (`npm run dev` in `frontend/` with the Vite proxy to the API on port 3000). The API keeps data in memory: on Vercel, data written by the demo can disappear between requests (serverless instances); seed data (2 projects, 4 tasks) is always present.
+Shown live during an evaluation, on a laptop or projector, at the production Vercel URL or locally (`npm run dev` in `frontend/` with the Vite proxy to the API on port 3000). The API stores its data in MongoDB (Atlas on Vercel): what the demo writes persists. A new database starts with the seed data (2 projects, 4 tasks).
 
 ## Capabilities and Constraints
 

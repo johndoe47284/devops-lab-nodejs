@@ -7,8 +7,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import app from '../src/app.js'
 import { resetStore } from '../src/data/store.js'
 
-beforeEach(() => {
-  resetStore()
+beforeEach(async () => {
+  await resetStore()
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-11-20T12:00:00Z'))
 })

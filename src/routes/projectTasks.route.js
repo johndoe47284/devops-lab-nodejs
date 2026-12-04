@@ -1,25 +1,27 @@
 /**
  * Tasks of a project (DEVOPS-12, SRS BR-03 "Task planning" + BR-06 "Search & filtering").
  * Mounted on /api/projects/:projectId/tasks in src/app.js (mergeParams gives
- * access to :projectId).
+ * access to :projectId). Data: MongoDB collection `tasks`.
  *
- *   GET  /api/projects/:projectId/tasks?status=&assignee=&q=   list, filter, search
- *   POST /api/projects/:projectId/tasks                        create a task
+ *   GET  /api/projects/:projectId/tasks?status=&assignee=&q=&page=&limit=   list, filter, search
+ *   POST /api/projects/:projectId/tasks                                     create a task
  */
 import express from 'express'
-import { store, nextId, parseId, isNonEmptyString, TASK_STATUSES } from '../data/store.js'
-import { paginateItems, parsePagination } from '../utils/pagination.js'
+import { collections, findList, nextId, parseId, isNonEmptyString, escapeRegex, NO_ID, TASK_STATUSES } from '../data/store.js'
+import { parsePagination } from '../utils/pagination.js'
+import { asyncHandler } from '../utils/asyncHandler.js'
 
 const router = express.Router({ mergeParams: true })
 
 /** Resolve the project from :projectId, or send the 400/404 answer and return null. */
-function findProject (req, res) {
+async function findProject (req, res) {
   const projectId = parseId(req.params.projectId)
   if (!projectId) {
     res.status(400).json({ error: true, message: 'Invalid project id' })
     return null
   }
-  const project = store.projects.find(p => p.id === projectId)
+  const { projects } = await collections()
+  const project = await projects.findOne({ id: projectId }, NO_ID)
   if (!project) {
     res.status(404).json({ error: true, message: 'Project not found' })
     return null
@@ -27,8 +29,8 @@ function findProject (req, res) {
   return project
 }
 
-router.get('/', (req, res) => {
-  const project = findProject(req, res)
+router.get('/', asyncHandler(async (req, res) => {
+  const project = await findProject(req, res)
   if (!project) return
 
   const { status, assignee, q } = req.query
@@ -36,25 +38,29 @@ router.get('/', (req, res) => {
     return res.status(400).json({ error: true, message: `status must be one of: ${TASK_STATUSES.join(', ')}` })
   }
 
-  let tasks = store.tasks.filter(t => t.projectId === project.id)
-  if (status) tasks = tasks.filter(t => t.status === status)
-  if (assignee) tasks = tasks.filter(t => (t.assignee ?? '').toLowerCase() === String(assignee).toLowerCase())
-  if (q) {
-    const needle = String(q).toLowerCase()
-    tasks = tasks.filter(t => `${t.title} ${t.description}`.toLowerCase().includes(needle))
-  }
-
   const pagination = parsePagination(req.query)
   if (pagination?.error) {
     return res.status(400).json({ error: true, message: pagination.error })
   }
-  if (!pagination) return res.status(200).json(tasks)
 
-  res.status(200).json(paginateItems(tasks, pagination))
-})
+  // The filters become one MongoDB query. User input is escaped before it goes
+  // into a $regex, so "a.b" or "(" match literally and cannot break the query.
+  const filter = { projectId: project.id }
+  if (status) filter.status = status
+  // Exact name, ignoring case
+  if (assignee) filter.assignee = { $regex: `^${escapeRegex(assignee)}$`, $options: 'i' }
+  // Search in the title or the description, ignoring case
+  if (q) {
+    const needle = { $regex: escapeRegex(q), $options: 'i' }
+    filter.$or = [{ title: needle }, { description: needle }]
+  }
 
-router.post('/', (req, res) => {
-  const project = findProject(req, res)
+  const { tasks } = await collections()
+  res.status(200).json(await findList(tasks, filter, pagination))
+}))
+
+router.post('/', asyncHandler(async (req, res) => {
+  const project = await findProject(req, res)
   if (!project) return
 
   const { title, description = '', status = 'todo', assignee = null, dueDate = null } = req.body ?? {}
@@ -70,7 +76,7 @@ router.post('/', (req, res) => {
   }
 
   const task = {
-    id: nextId(store.tasks),
+    id: await nextId('tasks'),
     projectId: project.id,
     title: title.trim(),
     description: String(description),
@@ -78,8 +84,9 @@ router.post('/', (req, res) => {
     assignee: isNonEmptyString(assignee) ? assignee.trim() : null,
     dueDate
   }
-  store.tasks.push(task)
+  const { tasks } = await collections()
+  await tasks.insertOne({ ...task }) // a copy: insertOne adds _id to its argument
   res.status(201).json(task)
-})
+}))
 
 export default router

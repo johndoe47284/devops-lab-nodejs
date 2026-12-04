@@ -4,7 +4,8 @@
 import request from 'supertest'
 import { describe, it, expect, beforeEach } from 'vitest'
 import app from '../src/app.js'
-import { resetStore, store } from '../src/data/store.js'
+import { resetStore } from '../src/data/store.js'
+import { readAll, readOne } from './helpers/db.js'
 
 beforeEach(() => resetStore())
 
@@ -27,7 +28,7 @@ describe('PUT /api/projects/:id', () => {
   })
 
   it('keeps createdAt unchanged', async () => {
-    const before = store.projects[0].createdAt
+    const before = (await readOne('projects', 1)).createdAt
     const res = await request(app).put('/api/projects/1').send({ name: 'Renamed' })
     expect(res.body.createdAt).toBe(before)
   })
@@ -69,10 +70,11 @@ describe('DELETE /api/projects/:id', () => {
   it('also deletes the tasks of the project and their comments', async () => {
     const res = await request(app).delete('/api/projects/1')
     expect(res.status).toBe(204)
-    expect(store.tasks.some(t => t.projectId === 1)).toBe(false)
-    expect(store.comments.some(c => c.taskId === 2)).toBe(false)
+    const tasks = await readAll('tasks')
+    expect(tasks.some(t => t.projectId === 1)).toBe(false)
+    expect((await readAll('comments')).some(c => c.taskId === 2)).toBe(false)
     // tasks of other projects are kept
-    expect(store.tasks.some(t => t.projectId === 2)).toBe(true)
+    expect(tasks.some(t => t.projectId === 2)).toBe(true)
   })
 
   it('returns 404 for an unknown project and 400 for an invalid id', async () => {
