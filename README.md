@@ -24,8 +24,7 @@ npm run dev:all      # everything at once: MongoDB + API (:3000) + React app (:5
 Or step by step:
 
 ```bash
-cp .env.example .env # MongoDB settings (see "MongoDB" below)
-npm run db:dev       # terminal 1: local MongoDB on :27017 (or Docker / Atlas)
+npm run db:dev       # terminal 1: local MongoDB on 127.0.0.1:27017
 npm run dev          # terminal 2: http://localhost:3000
 npm test -- --coverage
 ```
@@ -51,18 +50,13 @@ Data is stored in **MongoDB** (`src/data/db.js` for the connection, `src/data/st
 
 ### MongoDB
 
-| Variable | Meaning | Default |
-|---|---|---|
-| `MONGODB_URI` | Connection string (`mongodb://127.0.0.1:27017`, or Atlas `mongodb+srv://…`) | required |
-| `MONGODB_DB` | Database name | `taskflow` |
-| `MONGODB_SEED` | `false`: a new database starts empty instead of receiving the seed data | seed on |
+Everything runs locally, with **no configuration**: the API always connects to `mongodb://127.0.0.1:27017`,
+database `taskflow` (constants in `src/data/db.js`). `src/index.js` connects **before** listening, so if MongoDB is
+not running the server stops at once and says how to start it. Two ways to run MongoDB on that address:
 
-`src/index.js` loads them from `.env` (copy `.env.example`) and connects **before** listening, so a wrong URI
-stops the server at once. Three ways to get a MongoDB locally:
-
-- `npm run db:dev`: a real `mongod` downloaded by `mongodb-memory-server`, no Docker needed; data kept in `.mongo-data/`
+- `npm run db:dev` (or `npm run dev:all`): a real `mongod` downloaded by `mongodb-memory-server`, no Docker needed;
+  data kept in `.mongo-data/` (delete the folder to start again from the seed)
 - `docker compose up -d`: the `mongo:8` image of `docker-compose.yml`
-- MongoDB Atlas (free cluster): put its `mongodb+srv://` URI in `.env`
 
 **How the data is stored**
 
@@ -138,7 +132,7 @@ A React + Vite app in `frontend/` (React Router, PropTypes, custom hooks) on top
 projects (list, create, delete), the task board of a project (create, change status, delete) and the dashboard.
 
 ```bash
-npm run db:dev              # MongoDB (or Docker / Atlas, see "MongoDB")
+npm run db:dev              # MongoDB (see "MongoDB")
 npm run dev                 # API on http://localhost:3000
 npm run dev:frontend        # app on http://localhost:5173 (Vite proxies /api to the API)
 ```
@@ -178,8 +172,8 @@ Design notes for the interface live in `PRODUCT.md` and `DESIGN.md`.
 **Integration tests and MongoDB**: they run against a real MongoDB with no setup. `test/setup/mongo.global.js` starts a
 throwaway server with `mongodb-memory-server` (the `mongod` binary is downloaded once, ~100 MB, into
 `~/.cache/mongodb-binaries`, cached in CI); each Vitest worker gets its own database, and `resetStore()` puts the seed
-back before each test. `resetStore()` refuses to run outside Vitest, and the tests never read `.env`, so they cannot
-wipe your real database. Unit tests do not touch MongoDB.
+back before each test. The tests point the API at that server with `configureDb()`, and `resetStore()` refuses to run
+outside Vitest, so they never touch your local `taskflow` database. Unit tests do not touch MongoDB.
 
 **Benchmarks** measure the hot functions (dashboard stats, task search) on 100 and 10 000 tasks.
 Compare two versions on the same machine: `npm run bench -- --outputJson base.json`, change the code, then
@@ -189,8 +183,8 @@ than one filter per project, so the dashboard now groups in one pass.
 **Performance test**: 20 connections for 20 s on GET routes (projects, filtered tasks, comments, dashboard).
 It fails when p99 latency > `PERF_P99_MS` (150 ms) or throughput < `PERF_MIN_RPS` (500 req/s), or on any error.
 The script starts the server in a separate process (so the load generator does not slow the server it measures);
-set `BASE_URL` to load a server you started yourself. The server needs `MONGODB_URI` (in CI: a `mongo:8` service
-container). Only GET routes: POSTs would make the database grow during the run. Do not point it at Vercel: every
+set `BASE_URL` to load a server you started yourself. The server uses the local MongoDB (start it first; in CI: a
+`mongo:8` service container on port 27017). Only GET routes: POSTs would make the database grow during the run. Do not point it at Vercel: every
 request is a billed function invocation.
 
 **Stress test**: the load goes up in stages (10 → 1000 connections) until a stage breaks (error rate > 1 % or
@@ -201,8 +195,7 @@ one insert per task). Use a throwaway database.
 **Smoke tests** use Playwright's HTTP `request` fixture (no browser). Without `BASE_URL`, Playwright starts
 `npm start` itself; with `BASE_URL=https://…` it checks an app that is already running (Vercel preview or production).
 They are read-only so they are safe against production. Use `PORT=3105 npm run test:smoke` if port 3000 is taken.
-Locally, `npm start` reads `MONGODB_URI` from `.env`, so MongoDB must be running; in CI a `mongo:8` service container
-is started next to the job.
+Locally, MongoDB must be running (`npm run db:dev`); in CI a `mongo:8` service container is started next to the job.
 
 `npm test` runs unit and integration together (two Vitest *projects* declared in `vitest.config.js`).
 Request validation lives in `src/utils/validation.js` so every rule is unit tested without HTTP.
@@ -269,10 +262,6 @@ A production deployment that fails the smoke tests is never promoted, so users k
    Previews are protected by Vercel Authentication; the smoke tests send it in the `x-vercel-protection-bypass` header.
 5. GitHub > Settings > Secrets and variables > Actions, add:
    `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `VERCEL_AUTOMATION_BYPASS_SECRET`.
-6. MongoDB Atlas: create a cluster and a database user, and allow access from anywhere (`0.0.0.0/0`: Vercel
-   functions have no fixed IP). In Vercel project > Settings > Environment Variables, add `MONGODB_URI` and
-   `MONGODB_DB`, with a **different `MONGODB_DB` for Preview and Production** so PR previews never touch production
-   data. Without them, `/api` answers 500 and the smoke tests stop the deployment.
 
 Until these secrets exist the deploy jobs are skipped with a warning (the pipeline stays green).
 
@@ -282,9 +271,8 @@ Run the smoke tests against any deployment by hand:
 BASE_URL=https://<deployment>.vercel.app VERCEL_AUTOMATION_BYPASS_SECRET=<secret> npm run test:smoke
 ```
 
-> **MongoDB on Vercel.** Data now lives in MongoDB (Atlas), so it is shared by every function instance and
-> survives restarts. Each instance opens one MongoDB client on its first request and reuses it for the next ones
-> (`getDb()` caches the connection).
+> **MongoDB and Vercel.** The API only uses a local MongoDB (`127.0.0.1:27017`), which a Vercel function cannot
+> reach: on Vercel, `/api` answers 500 and the smoke tests stop the deployment. The project is meant to run locally.
 >
 > Do not run `test:perf` or `test:stress` against Vercel: every request is a billed function invocation and
 > Vercel may rate-limit the traffic as an attack.
@@ -296,10 +284,10 @@ BASE_URL=https://<deployment>.vercel.app VERCEL_AUTOMATION_BYPASS_SECRET=<secret
 ```
 src/
   app.js          # Express app (auto-mount + global error handler)
-  index.js        # server entry (not used by tests): loads .env, connects to MongoDB, listens
+  index.js        # server entry (not used by tests): connects to the local MongoDB, listens
   routes/auto/    # students add *.route.js files here
   routes/*.route.js # TaskFlow /api routers (lab 5)
-  data/db.js      # MongoDB connection (cached client)
+  data/db.js      # MongoDB connection (local server, cached client)
   data/store.js   # collections, ids, indexes, seed data
   utils/          # small testable helpers (validation, stats, pagination, asyncHandler...)
 postman/          # Postman collection (lab 5)
@@ -321,7 +309,7 @@ scripts/
 
 ## Useful scripts
 
-- `npm run dev:all` – MongoDB + API + frontend in one terminal (creates `.env` if missing)
+- `npm run dev:all` – MongoDB + API + frontend in one terminal
 - `npm run db:dev` – local MongoDB on port 27017 (data in `.mongo-data/`)
 - `npm run dev` – start dev server with nodemon
 - `npm test` – run all tests (Vitest)

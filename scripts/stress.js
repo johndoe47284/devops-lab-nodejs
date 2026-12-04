@@ -12,7 +12,8 @@
  *
  * The write mode loads MongoDB: every POST takes a new id from the `counters`
  * collection and inserts a task, so it measures the database writes. The
- * server needs MONGODB_URI (see .env.example); use a throwaway database.
+ * server uses the local MongoDB (127.0.0.1:27017): the tasks it creates stay
+ * there, delete .mongo-data/ afterwards to start again from the seed.
  *
  * Env: STRESS_STAGES (default "10,50,100,250,500,1000" connections),
  *      STRESS_STAGE_SECONDS (10), STRESS_MAX_P99_MS (1000),

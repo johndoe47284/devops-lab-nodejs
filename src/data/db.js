@@ -1,46 +1,63 @@
 /**
  * MongoDB connection (one client per process).
  *
- * Configuration (environment variables, see .env.example):
- *   MONGODB_URI  connection string, e.g. mongodb://localhost:27017 or an Atlas
- *                mongodb+srv://... URI. Required.
- *   MONGODB_DB   database name (default: taskflow)
+ * No configuration: the API always uses the local MongoDB server,
+ * mongodb://127.0.0.1:27017, database "taskflow". Start it with
+ * `npm run db:dev` (or `npm run dev:all`, which starts everything).
+ * Only the tests change these settings, with configureDb(), to use their
+ * own throwaway server.
  *
  * The connection is opened lazily, on the first call to getDb(), and the
  * promise is cached: every route shares the same client and its connection
- * pool. That matters on Vercel, where one function instance serves many
- * requests: reconnecting on each request would be slow and exhaust Atlas
- * connections. If the connection fails, the cache is cleared so the next
- * request tries again instead of failing forever.
+ * pool. If the connection fails, the cache is cleared so the next request
+ * tries again instead of failing forever.
  *
  * On the first connection, the indexes are created and, on a brand new
  * database, the seed data is inserted (see store.js).
  */
 import { MongoClient } from 'mongodb'
 
-export const DEFAULT_DB_NAME = 'taskflow'
+export const LOCAL_MONGODB_URI = 'mongodb://127.0.0.1:27017'
+export const DB_NAME = 'taskflow'
+
+const settings = {
+  uri: LOCAL_MONGODB_URI,
+  dbName: DB_NAME,
+  // Fail in a few seconds when MongoDB is not running instead of 30 s
+  serverSelectionTimeoutMS: 5000
+}
 
 let client = null
 let dbPromise = null
-// Called once per connection, after the indexes exist (set by store.js)
+// Called once per connection (set by store.js: indexes + seed on a new database)
 let onConnect = async () => {}
 
-/** Register what to do once connected (store.js: indexes + seed on a new database). */
+/** Register what to do once connected. */
 export function setOnConnect (fn) {
   onConnect = fn
 }
 
-async function connect () {
-  const uri = process.env.MONGODB_URI
-  if (!uri) throw new Error('MONGODB_URI is not set: copy .env.example to .env (README > MongoDB)')
+/**
+ * Tests only: use another server or database ({ uri, dbName, serverSelectionTimeoutMS }).
+ * Must run before the first connection, or after closeDb().
+ */
+export function configureDb (options) {
+  if (dbPromise) throw new Error('configureDb() must run before the first connection (call closeDb() first)')
+  Object.assign(settings, options)
+}
 
-  client = new MongoClient(uri, {
-    // Fail in a few seconds when the server is unreachable instead of 30 s
-    serverSelectionTimeoutMS: 5000,
+/** Where the API connects, for log and error messages. */
+export function dbLocation () {
+  return `${settings.uri}, database "${settings.dbName}"`
+}
+
+async function connect () {
+  client = new MongoClient(settings.uri, {
+    serverSelectionTimeoutMS: settings.serverSelectionTimeoutMS,
     appName: 'taskflow-api'
   })
   await client.connect()
-  const db = client.db(process.env.MONGODB_DB || DEFAULT_DB_NAME)
+  const db = client.db(settings.dbName)
   await onConnect(db)
   return db
 }

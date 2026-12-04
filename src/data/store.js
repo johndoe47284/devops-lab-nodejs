@@ -1,7 +1,7 @@
 /**
  * TaskFlow data layer on MongoDB.
  *
- * Collections (database MONGODB_DB, default "taskflow"):
+ * Collections (local MongoDB, database "taskflow", see db.js):
  *   projects  { id, name, description, createdAt }
  *   tasks     { id, projectId, title, description, status, assignee, dueDate }
  *   comments  { id, taskId, author, content, createdAt, updatedAt? }
@@ -129,10 +129,9 @@ async function insertSeed (db) {
  * Seed a brand new database once. The 'seed' counter document is the marker:
  * the upsert is atomic, so when several instances start together (Vercel)
  * only one of them inserts the seed. Deleting every project later does not
- * bring the seed back. MONGODB_SEED=false turns seeding off.
+ * bring the seed back. To start again from the seed, delete .mongo-data/.
  */
 async function seedNewDatabase (db) {
-  if (process.env.MONGODB_SEED === 'false') return
   const marker = await db.collection('counters').updateOne(
     { _id: 'seed' },
     { $setOnInsert: { seededAt: new Date().toISOString() } },

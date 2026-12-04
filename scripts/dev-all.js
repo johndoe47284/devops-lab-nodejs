@@ -3,31 +3,20 @@
  *
  *   npm run dev:all
  *
- *   1. creates .env from .env.example if it does not exist yet
- *   2. MongoDB (npm run db:dev), unless something already listens on its port
- *      (Docker, a local install) or MONGODB_URI points elsewhere (Atlas)
- *   3. waits until MongoDB accepts connections
- *   4. the API (npm run dev, http://localhost:3000) and the React app
+ *   1. MongoDB (npm run db:dev) on 127.0.0.1:27017, unless it is already
+ *      running there (Docker, a local install)
+ *   2. waits until MongoDB accepts connections
+ *   3. the API (npm run dev, http://localhost:3000) and the React app
  *      (npm run dev:frontend, http://localhost:5173)
  *
  * Output lines are prefixed [db] / [api] / [web]. Ctrl+C stops everything;
  * if one of them crashes, the others are stopped too.
  */
 import { spawn } from 'node:child_process'
-import { copyFileSync, existsSync } from 'node:fs'
 import net from 'node:net'
 import { setTimeout as sleep } from 'node:timers/promises'
-import dotenv from 'dotenv'
 
-if (!existsSync('.env')) {
-  copyFileSync('.env.example', '.env')
-  console.log('[dev:all] .env created from .env.example')
-}
-dotenv.config({ quiet: true })
-
-const DB_PORT = Number(process.env.DEV_DB_PORT ?? 27017)
-const uri = process.env.MONGODB_URI ?? ''
-const localDb = /^mongodb:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/.test(uri)
+const DB_PORT = 27017
 
 const isWindows = process.platform === 'win32'
 const COLORS = { db: 33, api: 36, web: 35 } // yellow, cyan, magenta
@@ -116,9 +105,7 @@ if (busy.length > 0) {
 process.once('SIGINT', () => stop(0))
 process.once('SIGTERM', () => stop(0))
 
-if (!localDb) {
-  console.log('[dev:all] MONGODB_URI is not a local server: using it, no local MongoDB started')
-} else if (await portOpen(DB_PORT)) {
+if (await portOpen(DB_PORT)) {
   console.log(`[dev:all] MongoDB already running on port ${DB_PORT}: using it`)
 } else {
   run('db', 'db:dev')

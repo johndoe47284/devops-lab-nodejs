@@ -1,5 +1,5 @@
-# Local MongoDB with Docker: `docker compose up -d`, then MONGODB_URI=mongodb://127.0.0.1:27017
-# (no Docker? use `npm run db:dev` instead)
+# Local MongoDB with Docker on 127.0.0.1:27017, where the API looks for it: `docker compose up -d`
+# (no Docker? use `npm run db:dev` or `npm run dev:all` instead)
 services:
   mongo:
     image: mongo:8

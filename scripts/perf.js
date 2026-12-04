@@ -17,8 +17,8 @@
  *   PERF_DURATION     seconds                  (default 20)
  *
  * Only GET routes: a load of POSTs would fill the MongoDB database for the
- * whole run and measure its growing size instead of the API. The server needs
- * MONGODB_URI (see .env.example).
+ * whole run and measure its growing size instead of the API. The server uses
+ * the local MongoDB (127.0.0.1:27017): start it first (npm run db:dev).
  */
 import autocannon from 'autocannon'
 import { withTarget } from './lib/target.js'

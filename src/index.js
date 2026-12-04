@@ -2,23 +2,18 @@
  * App entrypoint.
  * We keep the HTTP listener separate from the Express app instance so
  * tests can import `app` without opening a real port.
- *
- * Here only (not in app.js): .env is loaded, so the tests never pick up a
- * developer's real MONGODB_URI, and Vercel reads its own environment variables.
  */
-import dotenv from 'dotenv'
 import app from './app.js'
-import { getDb, closeDb } from './data/db.js'
+import { getDb, closeDb, dbLocation } from './data/db.js'
 
-dotenv.config({ quiet: true })
-
-// Connect before listening: a wrong MONGODB_URI stops the server at once with
-// a clear message, instead of failing on the first request
+// Connect before listening: if the local MongoDB is not running, the server
+// stops at once with a clear message instead of failing on the first request
 try {
-  const db = await getDb()
-  console.log(`[db] connected to MongoDB, database "${db.databaseName}"`)
+  await getDb()
+  console.log(`[db] connected to MongoDB (${dbLocation()})`)
 } catch (err) {
-  console.error(`[db] cannot connect to MongoDB: ${err.message}`)
+  console.error(`[db] cannot connect to MongoDB (${dbLocation()}): ${err.message}`)
+  console.error('[db] start it with `npm run db:dev`, or start everything with `npm run dev:all`')
   process.exit(1)
 }
 

@@ -5,7 +5,7 @@ import request from 'supertest'
 import { describe, it, expect, beforeEach } from 'vitest'
 import app from '../src/app.js'
 import { resetStore, nextId, collections } from '../src/data/store.js'
-import { getDb, closeDb } from '../src/data/db.js'
+import { getDb, closeDb, configureDb } from '../src/data/db.js'
 import { readAll } from './helpers/db.js'
 
 beforeEach(() => resetStore())
@@ -48,29 +48,25 @@ describe('MongoDB documents', () => {
 })
 
 describe('connection', () => {
-  it('reports a missing MONGODB_URI, then connects again once it is set', async () => {
-    const uri = process.env.MONGODB_URI
-    await closeDb()
-    delete process.env.MONGODB_URI
-    try {
-      await expect(getDb()).rejects.toThrow('MONGODB_URI is not set')
-    } finally {
-      process.env.MONGODB_URI = uri
-    }
-    const db = await getDb()
-    expect(db.databaseName).toBe(process.env.MONGODB_DB)
+  it('refuses to change the settings while connected', async () => {
+    await getDb()
+    expect(() => configureDb({ dbName: 'other' })).toThrow('before the first connection')
   })
 
-  it('answers a JSON 500 when the database cannot be reached', async () => {
-    const uri = process.env.MONGODB_URI
+  it('answers a JSON 500 when MongoDB is not running, then reconnects', async () => {
+    const db = await getDb()
+    const testSettings = { uri: db.client.options.hosts.map(h => `mongodb://${h}`)[0], dbName: db.databaseName }
     await closeDb()
-    delete process.env.MONGODB_URI
+    // Nothing listens on port 1: like a local MongoDB that was not started
+    configureDb({ uri: 'mongodb://127.0.0.1:1', serverSelectionTimeoutMS: 200 })
     try {
       const res = await request(app).get('/api/projects')
       expect(res.status).toBe(500)
       expect(res.body).toMatchObject({ error: true })
     } finally {
-      process.env.MONGODB_URI = uri
+      await closeDb()
+      configureDb({ ...testSettings, serverSelectionTimeoutMS: 5000 })
     }
+    expect((await request(app).get('/api/projects')).status).toBe(200)
   })
 })
